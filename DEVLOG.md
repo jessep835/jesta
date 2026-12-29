@@ -185,3 +185,67 @@ Verified in a scratch profile:
 - Settings → Games has "Find Xbox app and Microsoft Store games".
 
 Verified in a scratch profile: Minecraft for Windows, Minecraft Launcher and Roblox were found with the correct launch ids, and their logo cards render cleanly. None was launched during testing.
+
+## Daily-browser basics, actions, smart search and play time (v0.4.0)
+
+**Ads and trackers**
+- Built-in blocking uses Ghostery's open-source filter engine with the EasyList and EasyPrivacy family of lists, cached on disk and refreshed every 4 days.
+- The site button shows how many requests were blocked, and blocking can be switched off per site.
+- Settings → Privacy has the master switch, an "Update now" button and the allowed-sites list.
+- One combined request listener per session (HTTPS-only upgrade first, then blocking).
+
+**Import**
+- Bookmarks and history can be imported from Chrome, Edge, Brave, Vivaldi, Opera and Firefox profiles on this PC.
+- It's offered in first run (a new step) and Settings → Browser.
+- Files are copied before reading, so the other browser can stay open. Running it again only adds what's new.
+
+**Passwords**
+- After a sign-in, JESTA offers to save the password. Clicking a sign-in field offers saved accounts, and sign-up forms get a strong generated password.
+- Passwords are encrypted with Windows DPAPI (safeStorage) and only handed to a frame on the exact origin they were saved for.
+- The in-page helper runs in an isolated world, its chooser is in a closed shadow root, and it fills only on a real (trusted) click.
+- Chrome's and Edge's CSV export can be imported. Those browsers lock their stored passwords, so they can't be read directly.
+
+**Protected content**
+- JESTA now ships castlabs' Electron for Content Security (v45.5.0+wvcus), which includes Widevine.
+- "Play protected content" in Settings → Browser controls the `mediaKeySystem` permission. Previously that permission was always denied.
+- Netflix also needs the app VMP-signed. `scripts/vmp-sign.cjs` does that in the release workflow once `EVS_ACCOUNT_NAME` and `EVS_PASSWD` secrets exist, and logs a skip otherwise.
+
+**Workspaces**
+- Workspace pins (apps, games, files, folders, and one playlist or saved station) can be set to open by themselves the first time the workspace is shown each session.
+
+**Search that does things**
+- Sums are worked out inline (with a safe parser, not `eval`).
+- Understood requests: "resume" (last played game), "play something chill", "lofi", "jazz music", "pause", "next song" and "play <name>". "Play <name>" tries your games first, then your music, then Audius.
+
+**Pages you've read**
+- The text of visited pages is kept locally for search. Never for private windows, pages with a password box, or when history is off; it is cleared with history.
+- Optional smart search downloads all-MiniLM-L6-v2 (23 MB) once from Hugging Face, pinned to a commit and checked with SHA-256.
+- The model runs on ONNX Runtime's WebAssembly build in a worker thread. Results blend BM25 word matches with meaning matches.
+- Time phrases are understood ("last week", "yesterday", "in March").
+
+**Play time**
+- JESTA records play sessions for any game in the library it sees running, including ones started outside JESTA. A background check runs every 30 s.
+- Games shows "Now playing · N min", time played this week, and per-game totals. For Steam games the larger of JESTA's and Steam's own totals is shown, never the sum.
+
+**Not done**
+- An in-game overlay was not built: drawing inside games needs injecting code into their processes, which anti-cheat flags. The system-wide shortcut brings JESTA over borderless games instead.
+- No sync. It would need a server holding people's data, which JESTA's design rules out.
+
+**Robustness**
+- `npm run smoke` opens every screen, first-run step and Settings section, failing on any error or blank window. It runs in CI and before every release.
+
+**Verified in real JESTA windows (scratch profiles)**
+- Ad blocking: 11 blocked on theverge.com, and 0 allowed versus 103 blocked when toggling the site.
+- Import: about 11,400 history entries from 6 Chrome profiles with correct dates, and no duplicates when run again. Bookmark import is covered by tests; the test PC's profiles have no bookmarks.
+- Passwords on a local test site:
+  - Save prompt, then saved encrypted; the plaintext is not on disk.
+  - Autofill on a real click. A script-faked click fills nothing, and a different origin is offered nothing.
+  - An 18-character generated password filled into both fields.
+- Widevine 4.10 installed. A Widevine-encrypted Shaka test stream decrypted and played (6 s, 154 frames). The same works in the packaged `JESTA.exe`.
+- Workspace switch opened Notepad and started the saved radio station.
+- Palette: "play something chill" plus Enter played a chillout station, and "12*7" showed "= 84".
+- Smart search ranked the black-hole page for "article about a collapsed star I read today", the cookie page for "the baking dessert thing", and the tax page for "paperwork for the government". "From last week" correctly found none of these pages read today.
+- Play time: a game started outside JESTA was detected, shown as Now playing, and recorded after closing.
+
+**Not verified**
+- Netflix and Spotify playback: there was no account to test with, and builds aren't VMP-signed yet.

@@ -72,6 +72,7 @@ export interface Settings {
   'privacy.clearOnExit': boolean;
   'privacy.saveHistory': boolean;
   'privacy.blockAds': boolean;
+  'games.trackPlaytime': boolean;
   'search.rememberPages': boolean;
   'search.smart': boolean;
   'browser.protectedContent': boolean;

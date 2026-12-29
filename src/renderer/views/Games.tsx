@@ -7,14 +7,23 @@ import { Icon } from '../components/Icon';
 import { Button, Dialog, EmptyState, IconButton, Menu, Segmented, Select, Skeleton, TextField, Thumb, useContextMenu } from '../components/ui';
 import { formatBytes, relativeTime } from '@shared/defaults';
 import type { GameState, LibraryItem } from '@shared/types';
+import type { Responses } from '@shared/ipc';
+import { create } from 'zustand';
 import './games.css';
 
 type Filter = 'all' | 'installed' | 'favorites' | 'steam' | 'epic' | 'xbox' | 'manual';
 type Sort = 'name' | 'recent' | 'playtime' | 'size';
 
 const art = (it: LibraryItem, kind: 'cover' | 'hero' | 'logo' | 'header') => `jesta-media://game/${it.id}/${kind}${it.meta.customCover && kind === 'cover' ? `?v=${encodeURIComponent(String(it.meta.customCover)).slice(-24)}` : ''}`;
-const lastPlayed = (it: LibraryItem) => Math.max(Number(it.meta.lastPlayed ?? 0), it.lastUsed || 0);
-const playtime = (it: LibraryItem) => Number(it.meta.playtimeMinutes ?? 0);
+type PlayData = Responses['games:playtime'];
+/** Play time across launchers: JESTA's own sessions plus Steam's records, shared by every card. */
+const usePlay = create<{ data: PlayData | null; load: () => void }>((set) => ({
+  data: null,
+  load: () => void invoke('games:playtime').then((data) => set({ data })).catch(() => undefined),
+}));
+const pt = (it: LibraryItem) => usePlay.getState().data?.items[it.id];
+const lastPlayed = (it: LibraryItem) => Math.max(Number(it.meta.lastPlayed ?? 0), it.lastUsed || 0, pt(it)?.lastPlayed ?? 0);
+const playtime = (it: LibraryItem) => pt(it)?.totalMinutes ?? Number(it.meta.playtimeMinutes ?? 0);
 const SOURCE_LABEL: Record<string, string> = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', xbox: 'Xbox', manual: 'Added manually' };
 const sourceLabel = (it: LibraryItem) => SOURCE_LABEL[it.source] ?? 'Game';
 
@@ -45,6 +54,19 @@ export default function Games() {
   const { data: collections = [], reload: reloadCollections } = useLive(() => invoke('collections:list', { scope: 'games' }), ['library:changed']);
   const [filter, setFilter] = useState<Filter>('all');
   const activity = useGameActivity();
+  const play = usePlay((s) => s.data);
+  const anyRunning = Object.values(activity).includes('running');
+  useEffect(() => {
+    usePlay.getState().load();
+    const off = window.jesta.on('games:playtime', () => usePlay.getState().load());
+    // While something is running, keep its minutes ticking.
+    const t = anyRunning ? setInterval(() => usePlay.getState().load(), 60_000) : null;
+    return () => {
+      off();
+      if (t) clearInterval(t);
+    };
+  }, [anyRunning, activity]);
+  const nowPlaying = (games ?? []).filter((g) => play?.items[g.id]?.runningSince);
   const [sort, setSort] = useState<Sort>('recent');
   const [text, setText] = useState('');
   const [collectionId, setCollectionId] = useState<number | null>(null);
@@ -102,7 +124,13 @@ export default function Games() {
               {(() => { const n = (games ?? []).filter((g) => g.source === 'epic').length; return n ? ` · Epic: ${n} installed` : ''; })()}
               {(() => { const n = (games ?? []).filter((g) => g.source === 'gog').length; return n ? ` · GOG: ${n} installed` : ''; })()}
               {(() => { const n = (games ?? []).filter((g) => g.source === 'xbox').length; return n ? ` · Xbox: ${n} installed` : ''; })()}
+              {play && play.weekMinutes > 0 && ` · ${formatPlaytime(play.weekMinutes)} played this week`}
             </p>
+            {nowPlaying.length > 0 && (
+              <p className="games-now tnum">
+                <Icon name="gamepad-2" size={14} /> Now playing {nowPlaying.map((g) => `${g.name} · ${formatPlaytime(Math.max(1, Math.round((Date.now() - play!.items[g.id].runningSince!) / 60_000)))}`).join(', ')}
+              </p>
+            )}
           </div>
           <div className="surface-actions">
             <Button icon="refresh-cw" loading={refreshing} onClick={refresh} tip="Rescan Steam libraries">
@@ -221,7 +249,7 @@ const GameCard = memo(function GameCard({ g, onDetails, collectionId, collection
         </button>
       )}
       <div className="game-card-name ellipsis" title={g.name}>{g.name}</div>
-      <div className="game-card-meta ellipsis tnum">{state === 'running' ? 'Playing now' : lastPlayed(g) ? relativeTime(lastPlayed(g)) : g.source === 'manual' ? 'Added manually' : `${sourceLabel(g)} · not played yet`}</div>
+      <div className="game-card-meta ellipsis tnum">{state === 'running' ? `Playing now${usePlay.getState().data?.items[g.id]?.runningSince ? ` · ${formatPlaytime(Math.max(1, Math.round((Date.now() - usePlay.getState().data!.items[g.id].runningSince!) / 60_000)))}` : ''}` : lastPlayed(g) ? relativeTime(lastPlayed(g)) : g.source === 'manual' ? 'Added manually' : `${sourceLabel(g)} · not played yet`}</div>
       {menu.element}
     </div>
   );
@@ -261,7 +289,9 @@ function GameDetails({ game, onClose, collections, state }: { game: LibraryItem;
   const rows: [string, string][] = [
     ['Source', steam ? `Steam · App ${g.meta.appId}` : sourceLabel(g)],
     ['Last played', lastPlayed(g) ? new Date(lastPlayed(g)).toLocaleString() : 'Never'],
-    ...(steam ? [['Play time', playtime(g) ? formatPlaytime(playtime(g)) : '—'] as [string, string]] : []),
+    ['Play time', playtime(g) ? `${formatPlaytime(playtime(g))}${steam && Number(g.meta.playtimeMinutes ?? 0) >= (pt(g)?.totalMinutes ?? 0) ? ' (from Steam)' : ''}` : '—'],
+    ...(pt(g)?.weekMinutes ? [['This week', formatPlaytime(pt(g)!.weekMinutes)] as [string, string]] : []),
+    ...(pt(g)?.sessions ? [['Sessions seen by JESTA', String(pt(g)!.sessions)] as [string, string]] : []),
     ...(g.size ? [['Size on disk', formatBytes(g.size)] as [string, string]] : []),
     ...(g.meta.lastUpdated ? [['Updated', new Date(Number(g.meta.lastUpdated)).toLocaleDateString()] as [string, string]] : []),
     ['Location', String(g.meta.installDir || g.path)],

@@ -16,6 +16,7 @@ import { GameActivity } from './services/game-activity';
 import { isLocalHost } from '../shared/omnibox';
 import { AdBlocker } from './services/adblock';
 import { PageMemory } from './services/page-memory';
+import { PlayStore } from './services/playtime';
 import { Embedder } from './ml/embedder';
 import { startDrm } from './services/drm';
 import { PasswordStore } from './services/passwords';
@@ -70,6 +71,7 @@ async function main(): Promise<void> {
   const workspaces = new WorkspaceStore(db);
   const pins = new PinStore(db);
   const bookmarks = new BookmarkStore(db);
+  const playtime = new PlayStore(db);
   const passwords = new PasswordStore(db);
   const history = new HistoryStore(db);
   const library = new LibraryStore(db);
@@ -130,7 +132,13 @@ async function main(): Promise<void> {
   let shuttingDown = false;
   const ctx: AppContext = {
     db, settings, workspaces, pins, bookmarks, passwords, history, library, media, streaming,
-    games: new GameActivity((states) => ctx.broadcast('games:activity', states)),
+    games: new GameActivity(
+      (states) => ctx.broadcast('games:activity', states),
+      (item, start, end) => {
+        if (playtime.add(item.id, start, end)) ctx.broadcast('games:playtime', undefined);
+      },
+    ),
+    playtime,
     https,
     adblock,
     pageMemory: new PageMemory(db),
@@ -149,6 +157,7 @@ async function main(): Promise<void> {
   const unpacked = (p: string) => p.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
   ctx.embedder = new Embedder(join(userData, 'models', 'all-MiniLM-L6-v2'), unpacked(join(ROOT, 'dist', 'ml')), unpacked(join(ROOT, 'dist', 'main', 'embed-worker.cjs')), ctx.pageMemory, () => ctx.broadcast('smart:changed', undefined));
   if (settings.get('search.smart')) void ctx.embedder.enable();
+  ctx.games.watch(() => library.allOfKinds(['game']), () => settings.get('games.trackPlaytime'));
   ctx.indexer.on('progress', (p) => ctx.broadcast('library:progress', p));
   ctx.indexer.on('changed', (kinds: string[]) => {
     ctx.search.invalidate();
@@ -306,6 +315,7 @@ async function main(): Promise<void> {
     e.preventDefault();
     if (shuttingDown) return;
     shuttingDown = true;
+    ctx.games.dispose();
     void (async () => {
       for (const w of [...windows]) {
         if (!w.isPrivate) w.saveBounds();

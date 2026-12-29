@@ -3,6 +3,7 @@
 import type { StreamingService } from './services/streaming';
 import type { GameActivity } from './services/game-activity';
 import type { AdBlocker } from './services/adblock';
+import type { PlayStore } from './services/playtime';
 import type { PageMemory } from './services/page-memory';
 import type { Embedder } from './ml/embedder';
 import type { PasswordStore } from './services/passwords';
@@ -32,6 +33,7 @@ export interface AppContext {
   streaming: StreamingService;
   games: GameActivity;
   adblock: AdBlocker;
+  playtime: PlayStore;
   pageMemory: PageMemory;
   embedder: Embedder;
   /** HTTPS-only mode: hosts upgraded this session, and hosts the user chose to load over HTTP. */

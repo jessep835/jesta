@@ -67,6 +67,11 @@ try {
   await run(`for (let i = 0; i < 40 && !window.jesta; i++) await new Promise((r) => setTimeout(r, 250)); await window.jesta.invoke('settings:set', { key: 'firstRun.completed', value: false }); return true`);
   await sleep(1500);
   await check('first run');
+  for (let step = 2; step <= 5; step++) {
+    const title = await run(`const b = [...document.querySelectorAll('.fr-foot button')].pop(); if (!b || /Start using/.test(b.innerText)) return null; b.click(); await new Promise((r) => setTimeout(r, 400)); return document.querySelector('.fr-body h2')?.innerText ?? ''`);
+    if (title === null) break;
+    await check(`first run step ${step}: ${title}`);
+  }
   await run(`await window.jesta.invoke('settings:set', { key: 'firstRun.completed', value: true }); return true`);
   await sleep(800);
   const surfaces = ['Home', 'Browser', 'Library', 'Games', 'Media', 'Workspaces', 'Downloads', 'History', 'Bookmarks', 'Settings'];

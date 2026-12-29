@@ -157,6 +157,26 @@ export function registerHandlers(d: HandlerDeps): void {
   };
   router.handle('adblock:status', () => adblockStatus());
   router.handle('drm:status', () => drmStatus());
+  router.handle('games:playtime', () => {
+    const tracked = ctx.playtime.summary();
+    const running = ctx.games.runningSince();
+    const items: Record<number, { totalMinutes: number; weekMinutes: number; lastPlayed: number | null; sessions: number; runningSince: number | null }> = {};
+    let week = 0;
+    for (const g of ctx.library.allOfKinds(['game'])) {
+      const t = tracked.get(g.id);
+      const steamMinutes = Number(g.meta.playtimeMinutes ?? 0);
+      const since = running[g.id] ?? null;
+      const live = since ? Math.round((Date.now() - since) / 60_000) : 0;
+      if (!t && !steamMinutes && !since) continue;
+      // Steam's total already includes sessions started from JESTA: take the larger, never the sum.
+      const own = (t?.totalMinutes ?? 0) + live;
+      const totalMinutes = g.source === 'steam' ? Math.max(steamMinutes, own) : own;
+      const weekMinutes = (t?.weekMinutes ?? 0) + live;
+      week += weekMinutes;
+      items[g.id] = { totalMinutes, weekMinutes, lastPlayed: since ? Date.now() : t?.lastPlayed ?? (g.lastUsed || null), sessions: t?.sessions ?? 0, runningSince: since };
+    }
+    return { items, weekMinutes: week };
+  });
   router.handle('smart:status', () => ctx.embedder.status());
   router.handle('smart:forget', () => {
     ctx.pageMemory.clear();

@@ -1,6 +1,7 @@
-// Tracks games launched from JESTA so the UI can show "Starting…" and "Playing".
-// Steam reports its running game in the registry; other games are recognised by their
-// executable names in the Windows process list. Polling runs only while a game is tracked.
+// Tracks running games so the UI can show "Starting…" and "Playing", and records play
+// sessions. Steam reports its running game in the registry; other games are recognised by
+// their executable names in the Windows process list. Games launched from JESTA are checked
+// every few seconds; a slower background check notices games started some other way.
 
 import { execFile } from 'node:child_process';
 import { basename } from 'node:path';
@@ -9,6 +10,9 @@ import type { GameState, LibraryItem } from '../../shared/types';
 export type { GameState } from '../../shared/types';
 
 const POLL_MS = 3000;
+const WATCH_MS = 30_000;
+/** Executables too generic to identify a game on their own when JESTA didn't launch it. */
+const GENERIC = new Set(['javaw.exe', 'java.exe', 'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'crashreportclient.exe', 'launcher.exe', 'game.exe', 'start.exe', 'setup.exe', 'uninstall.exe']);
 /** Steam may need to sign in or update first, so give launches a generous window. */
 const LAUNCH_TIMEOUT_MS = 3 * 60_000;
 
@@ -49,7 +53,45 @@ export class GameActivity {
   private timer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
 
-  constructor(private readonly emit: (states: Record<number, GameState>) => void) {}
+  private watcher: ReturnType<typeof setInterval> | null = null;
+
+  constructor(
+    private readonly emit: (states: Record<number, GameState>) => void,
+    private readonly onSession: (item: LibraryItem, startedAt: number, endedAt: number) => void = () => undefined,
+  ) {}
+
+  /** When each tracked game started running (ms), for "Playing · 25 min". */
+  runningSince(): Record<number, number> {
+    const out: Record<number, number> = {};
+    for (const [id, t] of this.tracked) if (t.state === 'running') out[id] = t.since;
+    return out;
+  }
+
+  /** Background check for games started outside JESTA (Steam, shortcuts, the Xbox app…). */
+  watch(games: () => LibraryItem[], enabled: () => boolean): void {
+    if (this.watcher) clearInterval(this.watcher);
+    const tick = async () => {
+      if (!enabled()) return;
+      const list = games().filter((g) => g.kind === 'game' && !this.tracked.has(g.id));
+      if (!list.length) return;
+      const [reg, tasks] = await Promise.all([run('reg.exe', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'RunningAppID']), run('tasklist.exe', ['/FO', 'CSV', '/NH'])]);
+      const steamApp = parseRunningAppId(reg);
+      const procs = parseTasklist(tasks);
+      let found = false;
+      for (const g of list) {
+        const running = g.source === 'steam' ? !!steamApp && steamApp === String(g.meta.appId ?? '') : processNamesFor(g).some((n) => !GENERIC.has(n) && procs.has(n));
+        if (!running) continue;
+        this.tracked.set(g.id, { item: g, state: 'running', since: Date.now() });
+        found = true;
+      }
+      if (found) {
+        this.emit(this.states());
+        if (!this.timer) this.timer = setInterval(() => void this.poll(), POLL_MS);
+      }
+    };
+    this.watcher = setInterval(() => void tick().catch(() => undefined), WATCH_MS);
+    this.watcher.unref?.();
+  }
 
   states(): Record<number, GameState> {
     const out: Record<number, GameState> = {};
@@ -87,6 +129,7 @@ export class GameActivity {
           changed = true;
         } else if (!running && (t.state === 'running' || now - t.since > LAUNCH_TIMEOUT_MS)) {
           this.tracked.delete(id);
+          if (t.state === 'running') this.onSession(t.item, t.since, now);
           changed = true;
         }
       }
@@ -102,6 +145,12 @@ export class GameActivity {
 
   dispose(): void {
     if (this.timer) clearInterval(this.timer);
+    if (this.watcher) clearInterval(this.watcher);
     this.timer = null;
+    this.watcher = null;
+    // JESTA is closing while a game runs: keep the time played so far.
+    const now = Date.now();
+    for (const t of this.tracked.values()) if (t.state === 'running') this.onSession(t.item, t.since, now);
+    this.tracked.clear();
   }
 }

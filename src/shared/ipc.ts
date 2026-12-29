@@ -127,6 +127,7 @@ export const requests = {
   'adblock:setAllowed': v.object({ site: v.string({ min: 1, max: 253 }), allowed: v.boolean() }),
   'adblock:status': v.void(),
   'drm:status': v.void(),
+  'games:playtime': v.void(),
   'search:pages': v.object({ text: text(512) }),
   'smart:status': v.void(),
   'smart:forget': v.void(),
@@ -265,6 +266,7 @@ export interface Responses {
   'search:pages': SearchResult[];
   'smart:status': { state: 'off' | 'downloading' | 'ready' | 'error'; progress: number; error: string | null; pages: number; embedded: number; modelBytes: number };
   'smart:forget': void;
+  'games:playtime': { items: Record<number, { totalMinutes: number; weekMinutes: number; lastPlayed: number | null; sessions: number; runningSince: number | null }>; weekMinutes: number };
   'drm:status': { supported: boolean; state: 'off' | 'installing' | 'ready' | 'error'; version: string | null; error: string | null };
   'adblock:refresh': AdblockStatus;
   'groups:create': string;
@@ -397,6 +399,7 @@ export interface Events {
   'passwords:changed': void;
   'drm:changed': void;
   'smart:changed': void;
+  'games:playtime': void;
   'shortcut': { action: string };
   'toast': ToastMessage;
   'surface': { surface: Surface };
@@ -411,7 +414,7 @@ export type EventName = keyof Events;
 
 export const eventNames: EventName[] = [
   'tabs:state', 'settings:changed', 'workspaces:changed', 'pins:changed', 'bookmarks:changed', 'history:changed',
-  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed', 'drm:changed', 'smart:changed',
+  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed', 'drm:changed', 'smart:changed', 'games:playtime',
   'shortcut', 'toast', 'surface', 'media:control', 'window:fullscreen', 'window:maximized',
   'updates:status', 'music:savedChanged', 'games:activity',
 ];

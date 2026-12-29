@@ -376,3 +376,12 @@
 .game-card-art.is-logo > .game-card-fallback-name {
   display: none;
 }
+
+.games-now {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: var(--fs-sm);
+  color: var(--accent-text);
+}

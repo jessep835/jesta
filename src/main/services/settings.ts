@@ -61,6 +61,7 @@ const VALIDATORS: { [K in SettingKey]: Validator } = {
   'privacy.clearOnExit': isBool,
   'privacy.saveHistory': isBool,
   'privacy.blockAds': isBool,
+  'games.trackPlaytime': isBool,
   'search.rememberPages': isBool,
   'search.smart': isBool,
   'browser.protectedContent': isBool,

@@ -1,0 +1,179 @@
+.ws-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  background: var(--bg-sunken);
+}
+.ws-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.ws-card {
+  --ws: var(--accent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow var(--t-fast), transform var(--t-fast), opacity var(--t-fast);
+}
+.ws-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ws);
+  opacity: 0;
+}
+.ws-card.is-active::before {
+  opacity: 1;
+}
+.ws-card.is-active {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ws) 45%, var(--line));
+}
+.ws-card.is-dragging {
+  opacity: 0.45;
+}
+.ws-card.is-over {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ws-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ws-card-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 10px;
+  color: var(--ws);
+  background: color-mix(in oklab, var(--ws) 14%, transparent);
+}
+.ws-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ws-card-title strong {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+}
+.ws-card-title span {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.ws-card-pins {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.ws-pin {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+}
+.ws-pin:hover {
+  background: var(--bg-hover);
+}
+.ws-card-empty,
+.ws-card-more {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.ws-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ws-grip {
+  margin-left: auto;
+  color: var(--text-4);
+  cursor: grab;
+}
+.ws-card-new {
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  color: var(--text-3);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  border: 1px dashed transparent;
+  font-size: var(--fs-md);
+}
+.ws-card-new:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.ws-swatches,
+.ws-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+.ws-swatch.is-on {
+  box-shadow: 0 0 0 2px var(--bg-overlay), 0 0 0 4px var(--text);
+}
+.ws-icon-opt {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  background: var(--bg-sunken);
+}
+.ws-icon-opt:hover {
+  color: var(--text);
+}
+.ws-icon-opt.is-on {
+  color: var(--ws);
+  background: color-mix(in oklab, var(--ws) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ws) 50%, transparent);
+}
+.ws-home-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ws-home-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+.ws-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  font-size: var(--fs-md);
+}

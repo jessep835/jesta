@@ -1,0 +1,186 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   JESTA design tokens. Every colour, size, radius, elevation and timing used by
+   the interface is defined here. Components reference tokens only.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Typography */
+  --font-ui: 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+  --fs-2xs: 10.5px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14.5px;
+  --fs-xl: 17px;
+  --fs-2xl: 22px;
+  --fs-3xl: 28px;
+  --fw-regular: 420;
+  --fw-medium: 520;
+  --fw-semibold: 600;
+  --lh-tight: 1.2;
+  --lh-normal: 1.45;
+  --tracking-tight: -0.012em;
+  --tracking-label: 0.055em;
+
+  /* Spacing — 4px grid */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 28px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+
+  /* Component metrics */
+  --h-xs: 22px;
+  --h-sm: 26px;
+  --h-md: 30px;
+  --h-lg: 36px;
+  --h-xl: 44px;
+  --titlebar-h: 40px;
+  --toolbar-h: 44px;
+  --tab-h: 32px;
+  --tab-min: 44px;
+  --tab-max: 232px;
+  --sidebar-compact: 60px;
+  --sidebar-expanded: 236px;
+  --window-controls-w: 138px;
+  --content-max: 1180px;
+
+  /* Radii */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 11px;
+  --r-xl: 15px;
+  --r-full: 999px;
+
+  /* Motion */
+  --t-instant: 60ms;
+  --t-fast: 110ms;
+  --t-med: 170ms;
+  --t-slow: 260ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Layers */
+  --z-chrome: 10;
+  --z-popover: 100;
+  --z-palette: 200;
+  --z-dialog: 300;
+  --z-toast: 400;
+}
+
+/* ── Dark (default) ─────────────────────────────────────────────────────────── */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-app: #101113;
+  --bg-chrome: #141518;
+  --bg-surface: #1a1b1f;
+  --bg-sunken: #121316;
+  --bg-raised: #212227;
+  --bg-raised-hover: #282a30;
+  --bg-raised-active: #2f3138;
+  --bg-overlay: #1e1f24;
+  --bg-input: #18191d;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-active: rgba(255, 255, 255, 0.075);
+  --bg-scrim: rgba(8, 8, 10, 0.55);
+
+  --line: rgba(255, 255, 255, 0.055);
+  --line-strong: rgba(255, 255, 255, 0.095);
+  --line-focus: color-mix(in oklab, var(--accent) 70%, transparent);
+
+  --text: #eceef1;
+  --text-2: #a8abb3;
+  --text-3: #6c7079;
+  --text-4: #4a4d54;
+  --text-on-accent: #17120a;
+
+  --success: #85c296;
+  --warning: #e3b862;
+  --danger: #e8797f;
+  --info: #86ade9;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.66), 0 2px 6px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--line-strong);
+  --shadow-art: 0 10px 28px -10px rgba(0, 0, 0, 0.7), 0 1px 3px rgba(0, 0, 0, 0.4);
+
+  --scroll-thumb: rgba(255, 255, 255, 0.11);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.2);
+  --selection: color-mix(in oklab, var(--accent) 32%, transparent);
+  --skeleton: rgba(255, 255, 255, 0.04);
+  --skeleton-shine: rgba(255, 255, 255, 0.07);
+}
+
+/* ── Light ──────────────────────────────────────────────────────────────────── */
+[data-theme='light'] {
+  color-scheme: light;
+  --bg-app: #e9e7e3;
+  --bg-chrome: #eeece8;
+  --bg-surface: #f8f7f5;
+  --bg-sunken: #f1efec;
+  --bg-raised: #ffffff;
+  --bg-raised-hover: #f4f2ee;
+  --bg-raised-active: #ebe8e3;
+  --bg-overlay: #ffffff;
+  --bg-input: #ffffff;
+  --bg-hover: rgba(30, 28, 24, 0.045);
+  --bg-active: rgba(30, 28, 24, 0.08);
+  --bg-scrim: rgba(40, 38, 34, 0.28);
+
+  --line: rgba(30, 28, 24, 0.075);
+  --line-strong: rgba(30, 28, 24, 0.13);
+
+  --text: #1c1d20;
+  --text-2: #54575e;
+  --text-3: #8a8c92;
+  --text-4: #b4b5b9;
+  --text-on-accent: #ffffff;
+
+  --success: #2f7d4a;
+  --warning: #9a6a12;
+  --danger: #b8434a;
+  --info: #2f64b5;
+
+  --shadow-1: 0 1px 2px rgba(30, 28, 24, 0.08);
+  --shadow-2: 0 4px 14px -4px rgba(30, 28, 24, 0.14);
+  --shadow-pop: 0 18px 48px -14px rgba(30, 28, 24, 0.28), 0 2px 6px rgba(30, 28, 24, 0.06), 0 0 0 1px var(--line-strong);
+  --shadow-art: 0 10px 26px -12px rgba(30, 28, 24, 0.38), 0 1px 3px rgba(30, 28, 24, 0.12);
+
+  --scroll-thumb: rgba(30, 28, 24, 0.16);
+  --scroll-thumb-hover: rgba(30, 28, 24, 0.28);
+  --skeleton: rgba(30, 28, 24, 0.05);
+  --skeleton-shine: rgba(30, 28, 24, 0.08);
+}
+
+/* Accent is injected at runtime as --accent; derived tints are computed here. */
+:root {
+  --accent: #e2a55b;
+  --accent-hover: color-mix(in oklab, var(--accent) 88%, white);
+  --accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
+  --accent-softer: color-mix(in oklab, var(--accent) 8%, transparent);
+  --accent-line: color-mix(in oklab, var(--accent) 38%, transparent);
+  --accent-text: color-mix(in oklab, var(--accent) 86%, var(--text));
+}
+
+[data-density='compact'] {
+  --toolbar-h: 40px;
+  --tab-h: 30px;
+  --sidebar-expanded: 216px;
+  --h-lg: 32px;
+}
+
+[data-reduce-motion='true'] {
+  --t-instant: 0ms;
+  --t-fast: 0ms;
+  --t-med: 0ms;
+  --t-slow: 0ms;
+}

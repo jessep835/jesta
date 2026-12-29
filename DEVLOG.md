@@ -1,0 +1,105 @@
+# JESTA — development log
+
+A concise record of what exists, how it fits together, what was tested and what is left.
+Newest session first.
+
+---
+
+## Session 1 — 2026-12-29
+
+### State at end of session
+
+Everything listed below is implemented, wired end to end and persisted. Nothing in the UI is a placeholder.
+
+**Verification status**
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (src + tests) | Clean |
+| `npm run lint` (src + tests) | Clean |
+| `npx vitest run` | 13 files, 100 tests passing |
+| `npm run build` | Passes (main 231 kB, worker 1.0 MB, preload 17 kB, renderer via Vite) |
+| `npm run package` (`electron-builder --win --dir`) | Produces `release/win-unpacked/JESTA.exe` (unsigned, 396 MB unpacked) |
+| Packaged smoke test | `JESTA.exe` launched on a fresh profile; indexing (unpacked worker), music metadata, Steam discovery and search all worked; window closed cleanly |
+
+### Acceptance journeys (spec section 18)
+
+All of these were run against the real app (`npx electron .`, with a separate profile via `JESTA_USER_DATA`). I drove them over DevTools and the main-process inspector, sending input through `webContents.sendInputEvent`, which takes the same `before-input-event` path as a physical keyboard.
+
+1. **Restore previous session.** Pass. Three tabs and the active tab came back, both after an unclean exit and after a normal quit.
+2. **Multiple independent tabs.** Pass. Each tab is its own `WebContentsView` and Chromium page. Background tabs report `visibilityState: hidden`. No page has `process`, `require` or `window.jesta`.
+3. **Navigate using the address bar.** Pass. `example.com` became https, a full path loaded as-is, and a phrase went to the default search engine.
+4. **Command palette from anywhere.** Pass. Ctrl+K pressed inside a DuckDuckGo page opened the palette with the input focused. The system-wide shortcut is confirmed registered with the OS, but I didn't press it from another app.
+5. **Find and launch an installed app.** Pass. The palette found "Notepad" (Microsoft Store app), and Enter started a new Notepad process.
+6. **Steam discovery and launch.** Discovery passed against the real Steam install: Warframe and TABS, with real playtime, last played and artwork. For launch, Play sent `steam://rungameid/230410` to the shell and recorded the launch. I intercepted that call so a game wasn't actually started.
+7. **Find a file in an indexed folder.** Pass. The palette found `Zephyr launch plan.txt` inside an indexed fixture folder.
+8. **Open that file.** Pass. Enter opened it in Notepad, with its name in the title bar.
+9. **Play a local music track.** Pass. A WAV fixture with RIFF tags played, and its title, artist and album were read. Progress went 13% → 26% → 44% over about 3 seconds, and Media Session metadata was set.
+10. **Workspace persists across restart.** Pass. Created the workspace in the UI, opened a tab and pinned a file. After quitting and relaunching, the workspace, its tab and its pin all came back, and the other workspace kept its 3 tabs.
+11. **Download and access via the manager.** Pass. Downloaded 3 MB from a local server by clicking a link in the page. It completed in the configured folder and appeared in the Downloads view. "Show in folder" revealed exactly that file.
+12. **Bookmark, then find it via search.** Pass. Bookmarked with Ctrl+D in the page and closed the tab. The palette then returned the page in the `bookmark` category.
+13. **Persistent setting survives restart.** Pass. Chose Light in Settings → Appearance, and the theme was still applied after quit and relaunch.
+
+**Bugs found and fixed during verification**
+- Fuzzy matching crashed with `toUpperCase of undefined` on titles whose length changes when normalised (ligatures, "İ", decomposed accents). It now uses a length-preserving normaliser. There's a regression test.
+- The Escape key didn't close the palette once focus had left it. A window-level handler now closes it.
+- Media Session `playbackState` was never updated, so Windows' media overlay showed the wrong state. It's now synced on play and pause.
+- Long subtitles (such as the downloads path) pushed header actions off-screen. The title area now shrinks and actions don't.
+- The walker only checked for cancellation per directory. It now also checks per entry.
+- Earlier in the session: tabs were only 115 px wide. Windows paths typed into the omnibox were treated as searches. Importing a Netscape file with no bookmarks left an empty folder behind.
+
+### Architecture
+
+```
+src/
+  shared/     types, settings defaults, IPC contract + validators, omnibox, fuzzy ranking, shortcuts
+  main/       Electron main process
+    index.ts        app lifecycle, protocol, tray, global shortcut, orderly shutdown
+    window.ts       JestaWindow: chrome renderer + TabManager, bounds, close confirmation
+    browser/        tabs (WebContentsView), tablist, downloads, permissions, favicons, page menus, reader
+    services/       SQLite stores: library, media, bookmarks, history, workspaces, pins, settings,
+                    search (universal ranking), indexer (worker host), steam, apps (Start menu + UWP)
+    workers/        indexer-worker (file walk + music-metadata off the main thread), walker
+    db/             node:sqlite wrapper (WAL, FKs, savepoint transactions), PRAGMA user_version migrations
+    ipc/            IpcRouter (sender + frame validation, schema validation) and handlers
+    launcher.ts     opening items with no shell string building; steam:// for games
+    media-protocol  jesta-media:// serves icons, thumbs, game art and audio (with ranges) by id only
+  preload/    contextBridge: typed invoke/on, nothing else
+  renderer/   React 19 + Zustand. shell/ (sidebar, tab strip, toolbar, palette), views/, components/ui
+tests/        vitest: fuzzy, omnibox, shortcuts, ipc, db, settings, workspaces, tablist,
+              bookmarks/history, steam, apps, indexing/metadata/launcher, search
+```
+
+**Key decisions**
+- **Real tabs.** Tabs are `WebContentsView`s owned by the main process. HTML can't draw over a native view, so overlays (palette, dialogs, popovers) call `useLayer`. The main process then snapshots the page and hides the view while the overlay is open. Tab, page and browser menus are native menus.
+- **Security.** The chrome renderer runs with `contextIsolation` and `sandbox`, and has no Node. Web tabs get a separate session partition and no preload. Every IPC call is checked: the sender must be a JESTA window's own top-level frame, and the input must match its schema. Launching never builds shell strings: games go through `steam://rungameid/<digits>`, UWP apps through a validated AUMID, and arguments are split without any shell expansion.
+- **Indexing is opt-in.** Only folders the user adds are indexed (first run suggests a few, all optional). The scan runs in a worker thread with exclusions, pause/resume, throttling and progress events, and a file watcher handles incremental updates. Removing an item from the library never deletes the file.
+- **Search.** SQLite FTS5 provides candidates. These are ranked by fuzzy tiers (exact > prefix > word-prefix > substring > acronym/subsequence > typo), frecency, learned picks per query prefix, and source weights. Everything runs locally.
+- **Steam.** Steam data is read-only: `libraryfolders.vdf`, `appmanifest_*.acf`, `localconfig.vdf` (playtime and last played) and the local artwork cache. Nothing is invented. Missing artwork falls back to a lettered tile.
+
+### Running
+
+```
+npm install
+npm run dev          # Vite + Electron
+npm run build        # production bundles into dist/
+npm start            # run the built app
+npm test             # vitest
+npm run package      # release/win-unpacked/JESTA.exe
+npm run dist         # NSIS installer
+npm run icon         # regenerate build/icon.png + icon.ico from the brand mark
+```
+
+To use a throwaway profile, set `JESTA_USER_DATA=<folder>`. The single-instance lock is per profile.
+
+### Known limitations / outstanding work
+
+- **Extensions.** Only what Electron supports: unpacked Chrome extensions loaded from a folder (Settings → Advanced), reloaded at startup. There's no Web Store install and no toolbar popups. Electron supports only part of the `chrome.*` APIs, so many extensions won't work, and none was tested this session.
+- **Steam launch.** The `steam://` hand-off is verified, but this session never ran a game end to end, to avoid starting one on the dev machine.
+- **Global shortcut.** Confirmed registered with the OS, but not pressed from another app.
+- **Code signing.** Not configured, so SmartScreen will warn on the installer.
+- **No crossfade.** It was removed from settings rather than left unimplemented.
+- **Ideas for next sessions:**
+  - Library thumbnails for video files (only images get thumbnails today).
+  - Per-site zoom memory UI in Settings (zoom persists per site, but there's no list to manage it).
+  - Sync between devices is out of scope by design: everything is local.

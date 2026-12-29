@@ -1,0 +1,96 @@
+.res-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px 6px 8px;
+  border-radius: var(--r-md);
+  text-align: left;
+}
+.res-row.is-compact {
+  min-height: 36px;
+  gap: 10px;
+}
+.res-row.is-selected {
+  background: var(--bg-active);
+}
+.res-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.res-icon-lucide {
+  color: var(--text-2);
+  background: var(--bg-hover);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.res-icon-lucide.is-command,
+.res-icon-lucide.is-setting {
+  color: var(--accent-text);
+  background: var(--accent-softer);
+  box-shadow: inset 0 0 0 1px var(--accent-softer);
+}
+.res-icon-lucide.is-folder {
+  color: color-mix(in oklab, var(--accent) 70%, var(--text-2));
+}
+.res-icon-fav {
+  background: var(--bg-hover);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.res-icon-img .thumb {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+.res-icon-img.is-game .thumb,
+.res-icon-img.is-art .thumb {
+  object-fit: cover;
+}
+.res-icon-img.is-game {
+  border-radius: 6px;
+  box-shadow: var(--shadow-1);
+}
+.res-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.res-title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  color: var(--text);
+}
+.res-title mark {
+  background: none;
+  color: var(--accent-text);
+  font-weight: var(--fw-semibold);
+}
+.res-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.res-action {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+}
+.res-group-label {
+  padding: 10px 10px 4px;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.res-group-label:first-child {
+  padding-top: 4px;
+}

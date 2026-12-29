@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { Button, IconButton, Popover, useLayer } from '../components/ui';
 import { useSearch, ResultRow } from './Results';
 import { displayUrl } from '@shared/omnibox';
+import { parseResultsUrl } from '@shared/jesta-search';
 import type { Bookmark, Download, SearchResult } from '@shared/types';
 import type { SiteInfo } from '@shared/ipc';
 
@@ -59,16 +60,21 @@ function Omnibox() {
   const onBrowser = surface === 'browser';
   const url = tab?.url ?? '';
   const isInternal = !url || url === NEW_TAB_URL;
-  const { results } = useSearch(typed ? value : '', 'all', 8);
+  const { results: local } = useSearch(typed ? value : '', 'all', 8);
+  const suggestions = useWebSuggestions(typed ? value : '');
+  const results = useMemo(() => mergeSuggestions(local, suggestions, value), [local, suggestions, value]);
   const showSuggest = focused && typed && value.trim().length > 0 && results.length > 0;
   useLayer(showSuggest);
 
+  const searchEngine = useApp((s) => s.settings['browser.searchEngine']);
+  const results_ = searchEngine === 'jesta' && onBrowser ? parseResultsUrl(url) : null;
+  const shownValue = isInternal || !onBrowser ? '' : results_ ? results_.query : url;
   useEffect(() => {
     if (!focused) {
-      setValue(isInternal || !onBrowser ? '' : url);
+      setValue(shownValue);
       setTyped(false);
     }
-  }, [url, focused, isInternal, onBrowser]);
+  }, [url, focused, isInternal, onBrowser, shownValue]);
 
   useEffect(() => {
     if (!focusToken) return;
@@ -100,10 +106,11 @@ function Omnibox() {
 
   const display = useMemo(() => {
     if (!onBrowser || isInternal) return null;
+    if (results_) return { host: 'JESTA Search', rest: ` · ${results_.query}` };
     const d = displayUrl(url);
     const slash = d.indexOf('/');
     return slash > 0 ? { host: d.slice(0, slash), rest: d.slice(slash) } : { host: d, rest: '' };
-  }, [url, onBrowser, isInternal]);
+  }, [url, onBrowser, isInternal, results_?.query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div ref={box} className={`omnibox ${focused ? 'is-focused' : ''}`}>
@@ -138,7 +145,7 @@ function Omnibox() {
             submit(e.altKey || e.ctrlKey ? 'newTab' : 'none');
           } else if (e.key === 'Escape') {
             if (typed) {
-              setValue(isInternal ? '' : url);
+              setValue(shownValue);
               setTyped(false);
             } else input.current?.blur();
           } else if (e.key === 'ArrowDown' && showSuggest) {
@@ -168,6 +175,38 @@ function Omnibox() {
       )}
     </div>
   );
+}
+
+/** Search suggestions from the web, fetched shortly after typing pauses. */
+function useWebSuggestions(text: string): string[] {
+  const [list, setList] = useState<string[]>([]);
+  useEffect(() => {
+    const q = text.trim();
+    if (q.length < 2 || /^[a-z][a-z0-9+.-]*:\/\//i.test(q)) return setList([]);
+    let live = true;
+    const t = setTimeout(() => {
+      invoke('search:webSuggest', { text: q }).then((r) => live && setList(r)).catch(() => undefined);
+    }, 140);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [text]);
+  return list;
+}
+
+/** Put web suggestions right after the "Search the web" row, as extra searches. */
+function mergeSuggestions(results: SearchResult[], suggestions: string[], typed: string): SearchResult[] {
+  const web = results.find((r) => r.action.type === 'search-web');
+  if (!suggestions.length || !web || web.action.type !== 'search-web') return results;
+  const engineId = web.action.engineId;
+  const seen = new Set(results.map((r) => r.title.toLowerCase()));
+  const extra: SearchResult[] = suggestions
+    .filter((s) => !seen.has(s.toLowerCase()) && s.toLowerCase() !== typed.trim().toLowerCase())
+    .slice(0, 4)
+    .map((s) => ({ id: `suggest:${s}`, category: 'web', title: s, subtitle: web.subtitle, icon: { kind: 'lucide', name: 'search' }, score: web.score, action: { type: 'search-web', query: s, engineId } }));
+  const i = results.indexOf(web);
+  return [...results.slice(0, i + 1), ...extra, ...results.slice(i + 1)].slice(0, 12);
 }
 
 function BookmarkStar({ url }: { url: string }) {

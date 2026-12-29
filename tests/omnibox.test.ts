@@ -36,13 +36,13 @@ describe('classifyInput', () => {
     expect(c('javascript:alert(1)').kind).toBe('search');
   });
   it('falls back to the first engine when the default is unknown', () => {
-    expect(classifyInput('cats and dogs', BUILTIN_ENGINES, 'nope')).toMatchObject({ engine: { id: 'duckduckgo' } });
+    expect(classifyInput('cats and dogs', BUILTIN_ENGINES, 'nope')).toMatchObject({ engine: { id: 'jesta' } });
   });
 });
 
 describe('helpers', () => {
   it('builds encoded search URLs', () => {
-    expect(buildSearchUrl(BUILTIN_ENGINES[0], 'a&b c')).toBe('https://duckduckgo.com/?q=a%26b%20c');
+    expect(buildSearchUrl(BUILTIN_ENGINES.find((e) => e.id === 'duckduckgo')!, 'a&b c')).toBe('https://duckduckgo.com/?q=a%26b%20c');
   });
   it('only allows safe schemes for navigation', () => {
     expect(isAllowedScheme('https://x.com')).toBe(true);

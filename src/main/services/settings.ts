@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { Database } from '../db/database';
 import { DEFAULT_SETTINGS } from '../../shared/defaults';
 import type { Settings, SettingKey } from '../../shared/types';
+import { REGION_CODES } from '../../shared/jesta-search';
 
 type Validator = (v: unknown) => boolean;
 const isStr = (v: unknown) => typeof v === 'string';
@@ -25,6 +26,22 @@ const VALIDATORS: { [K in SettingKey]: Validator } = {
   'browser.blockPopups': isBool,
   'browser.doNotTrack': isBool,
   'browser.confirmCloseMultiple': isBool,
+  'browser.searchSuggestions': isBool,
+  'browser.httpsOnly': isBool,
+  'browser.defaultZoom': (v) => typeof v === 'number' && [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].includes(v),
+  'browser.autoplay': oneOf('allow', 'block'),
+  'browser.spellcheck': isBool,
+  'search.web.safe': oneOf('strict', 'moderate', 'off'),
+  'search.web.region': (v) => typeof v === 'string' && REGION_CODES.has(v),
+  'search.web.newTab': isBool,
+  'search.web.favicons': isBool,
+  'search.web.fullUrls': isBool,
+  'search.web.infinite': isBool,
+  'search.web.instantAnswers': isBool,
+  'search.web.autoloadImages': isBool,
+  'search.web.matchTheme': isBool,
+  'search.web.localMatches': isBool,
+  'downloads.notifyStart': isBool,
   'search.includeFiles': isBool,
   'search.includeHistory': isBool,
   'search.rememberQueries': isBool,

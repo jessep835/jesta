@@ -26,6 +26,8 @@ export interface AppContext {
   media: MediaStore;
   streaming: StreamingService;
   games: GameActivity;
+  /** HTTPS-only mode: hosts upgraded this session, and hosts the user chose to load over HTTP. */
+  https: { upgraded: Set<string>; allowed: Set<string> };
   search: SearchService;
   indexer: Indexer;
   paths: { userData: string; cache: string; art: string; icons: string; thumbs: string; covers: string };

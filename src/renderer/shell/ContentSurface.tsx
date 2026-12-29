@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SearchBar } from './SearchBar';
+import { parseResultsUrl } from '@shared/jesta-search';
 import { useApp, NEW_TAB_URL, isWebUrl } from '../stores/app';
 import { invoke } from '../lib/api';
 import { runAction } from '../lib/actions';
@@ -29,6 +31,8 @@ export function ContentSurface() {
   const reader = useApp((s) => (tab ? s.reader[tab.id] : undefined));
   const findOpen = useApp((s) => s.findOpen);
   const permission = useApp((s) => s.permission);
+  const searchEngine = useApp((s) => s.settings['browser.searchEngine']);
+  const onResults = surface === 'browser' && !!tab && searchEngine === 'jesta' && !!parseResultsUrl(tab.url);
   const viewport = useRef<HTMLDivElement>(null);
   const [snapshot, setSnapshot] = useState<string | null>(null);
 
@@ -59,7 +63,7 @@ export function ContentSurface() {
       sheet?.removeEventListener('transitionend', send);
       cancelAnimationFrame(raf);
     };
-  }, [findOpen, permission, surface]);
+  }, [findOpen, permission, surface, onResults]);
 
   // Visibility: when UI layers open over a live page, freeze it as a snapshot and hide the native view.
   useEffect(() => {
@@ -107,6 +111,7 @@ export function ContentSurface() {
       <div className="sheet">
         {surface === 'browser' && permission && <PermissionBar />}
         {surface === 'browser' && findOpen && webTab && <FindBar />}
+        {surface === 'browser' && webTab && searchEngine === 'jesta' && parseResultsUrl(tab!.url) && <SearchBar tab={tab!} />}
         <div className="viewport" ref={viewport}>
           <Suspense fallback={<div className="webstate"><Spinner size={20} /></div>}>{body}</Suspense>
         </div>
@@ -209,15 +214,20 @@ const ERRORS: Record<number, { title: string; body: string }> = {
 
 function WebState({ tab, kind }: { tab: TabState; kind: 'error' | 'crash' }) {
   const e = tab.error;
-  const info = kind === 'crash' ? { title: 'This page crashed', body: 'Something went wrong while displaying this page. Reloading usually fixes it.' } : ERRORS[e?.code ?? 0] ?? { title: 'This page couldn’t load', body: e?.description || 'An unexpected network error occurred.' };
+  const info = kind === 'crash'
+    ? { title: 'This page crashed', body: 'Something went wrong while displaying this page. Reloading usually fixes it.' }
+    : e?.httpFallback
+      ? { title: 'This site doesn’t offer a secure connection', body: 'HTTPS-only mode is on, so JESTA tried a secure (HTTPS) connection and it failed. Anyone on your network could see or change what you send to the HTTP version of this site.' }
+      : null;
+  const info2 = info ?? ERRORS[e?.code ?? 0] ?? { title: 'This page couldn’t load', body: e?.description || 'An unexpected network error occurred.' };
   return (
     <div className="webstate">
       <div className="webstate-card">
         <div className="webstate-icon">
           <Icon name={kind === 'crash' ? 'triangle-alert' : e?.code && e.code <= -200 && e.code > -300 ? 'shield-alert' : 'globe'} size={20} />
         </div>
-        <h2>{info.title}</h2>
-        <p>{info.body}</p>
+        <h2>{info2.title}</h2>
+        <p>{info2.body}</p>
         {e && (
           <code>
             {e.description || 'ERROR'} ({e.code}) · {e.url}
@@ -227,6 +237,11 @@ function WebState({ tab, kind }: { tab: TabState; kind: 'error' | 'crash' }) {
           <Button variant="primary" icon="rotate-cw" onClick={() => runAction('page.reload')}>
             Try again
           </Button>
+          {e?.httpFallback && (
+            <Button variant="secondary" icon="lock-open" onClick={() => invoke('tabs:allowHttp', { tabId: tab.id })}>
+              Continue to HTTP site
+            </Button>
+          )}
           {tab.canGoBack && (
             <Button variant="secondary" icon="arrow-left" onClick={() => runAction('page.back')}>
               Go back

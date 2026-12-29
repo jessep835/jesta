@@ -55,7 +55,7 @@ describe('SearchService', () => {
     const r = s.search.query('example.com').results;
     expect(r[0]).toMatchObject({ category: 'web', action: { type: 'navigate', url: 'https://example.com' } });
     const q = s.search.query('zzqx unmatched words').results;
-    expect(q[q.length - 1]).toMatchObject({ category: 'web', action: { type: 'search-web', engineId: 'duckduckgo' } });
+    expect(q[q.length - 1]).toMatchObject({ category: 'web', action: { type: 'search-web', engineId: 'jesta' } });
   });
 
   it('respects scopes and source settings', () => {

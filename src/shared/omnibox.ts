@@ -1,8 +1,10 @@
 // Address-bar input classification: decides whether text is a URL or a search.
 
 import type { SearchEngine } from './types';
+import { JESTA_ENGINE } from './jesta-search';
 
 export const BUILTIN_ENGINES: SearchEngine[] = [
+  JESTA_ENGINE,
   { id: 'duckduckgo', name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=%s', keyword: 'ddg' },
   { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=%s', keyword: 'g' },
   { id: 'bing', name: 'Bing', url: 'https://www.bing.com/search?q=%s', keyword: 'b' },
@@ -22,6 +24,18 @@ const KNOWN_TLDS = new Set(
 export type OmniboxResult =
   | { kind: 'url'; url: string }
   | { kind: 'search'; query: string; engine: SearchEngine };
+
+/** Addresses HTTPS-only mode leaves alone: this computer, the local network and intranet names. */
+export function isLocalHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h.includes('.') || h === 'localhost' || /\.(localhost|local|test|internal|lan|home\.arpa)$/.test(h)) return true;
+  const ip = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h);
+  if (ip) {
+    const a = Number(ip[1]), b = Number(ip[2]);
+    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  }
+  return h === '::1' || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h);
+}
 
 export function buildSearchUrl(engine: SearchEngine, query: string): string {
   return engine.url.replace('%s', encodeURIComponent(query));

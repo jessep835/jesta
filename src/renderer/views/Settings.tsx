@@ -7,6 +7,7 @@ import { Button, EmptyState, IconButton, Kbd, Segmented, Select, Switch, TextFie
 import { ScanBanner } from './Library';
 import { ACCENTS, DEFAULT_SETTINGS, relativeTime } from '@shared/defaults';
 import { BUILTIN_ENGINES } from '@shared/omnibox';
+import { JESTA_ENGINE_ID, REGIONS, SAFE_LABELS } from '@shared/jesta-search';
 import { SHORTCUTS, accelFromInput, normaliseAccel } from '@shared/shortcuts';
 import type { IndexProgress, SearchEngine, Settings as S, Surface, UpdateStatus } from '@shared/types';
 import './settings.css';
@@ -65,7 +66,9 @@ function BoolRow<K extends keyof S>({ k, title, desc }: { k: K; title: string; d
 export default function SettingsView() {
   const section = useApp((s) => s.settingsSection);
   const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => scroller.current?.scrollTo({ top: 0 }), [section]);
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [section]);
   const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
   return (
     <div className="set">
@@ -200,11 +203,70 @@ function Browser() {
         </Row>
       </Group>
       <EnginesGroup />
+      <JestaSearchGroup />
+      <Group title="Browsing">
+        <BoolRow k="browser.searchSuggestions" title="Show search suggestions" desc="Suggests searches as you type in the address bar. What you type is sent to DuckDuckGo to get them. Never in private windows." />
+        <BoolRow k="browser.httpsOnly" title="HTTPS-only mode" desc="Always tries a secure connection first. If a site has none, JESTA asks before loading the insecure version. Your own computer and local network are left alone." />
+        <ZoomRow />
+        <AutoplayRow />
+        <BoolRow k="browser.spellcheck" title="Check spelling as you type" desc="New tabs use this; open tabs pick it up when reloaded." />
+      </Group>
       <Group title="Tabs and windows">
         <BoolRow k="browser.blockPopups" title="Block pop-ups" desc="Blocks windows that sites open without you clicking. Links you click always open." />
         <BoolRow k="browser.confirmCloseMultiple" title="Confirm before closing a window with several tabs" />
       </Group>
     </>
+  );
+}
+
+const ZOOMS = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+
+function ZoomRow() {
+  const [z, setZ] = useSetting('browser.defaultZoom');
+  return (
+    <Row title="Default page zoom" desc="Sites where you’ve chosen a zoom level keep it.">
+      <Select value={String(z)} onChange={(v) => setZ(Number(v))} width={120} options={ZOOMS.map((x) => ({ value: String(x), label: `${Math.round(x * 100)}%` }))} />
+    </Row>
+  );
+}
+
+function AutoplayRow() {
+  const [a, setA] = useSetting('browser.autoplay');
+  return (
+    <Row title="Autoplay" desc="Applies to tabs opened after you change it.">
+      <Select value={a} onChange={setA} width={240} options={[{ value: 'allow', label: 'Allow sites to play sound' }, { value: 'block', label: 'Wait until I interact with the page' }]} />
+    </Row>
+  );
+}
+
+function JestaSearchGroup() {
+  const [engineId, setEngine] = useSetting('browser.searchEngine');
+  const [safe, setSafe] = useSetting('search.web.safe');
+  const [region, setRegion] = useSetting('search.web.region');
+  const on = engineId === JESTA_ENGINE_ID;
+  return (
+    <Group title="JESTA Search">
+      {!on && (
+        <Row title="JESTA Search isn’t your default" desc="These settings apply when JESTA Search is your default search engine.">
+          <Button onClick={() => setEngine(JESTA_ENGINE_ID)}>Use JESTA Search</Button>
+        </Row>
+      )}
+      <Row title="SafeSearch" desc="Filters adult content from web, image and video results. Strict filters the most.">
+        <Segmented value={safe} onChange={setSafe} options={(Object.keys(SAFE_LABELS) as (keyof typeof SAFE_LABELS)[]).map((k) => ({ value: k, label: SAFE_LABELS[k] }))} />
+      </Row>
+      <Row title="Region" desc="Favours results and news from this country, in its language.">
+        <Select value={region} onChange={setRegion} width={200} options={REGIONS.map((x) => ({ value: x.code, label: x.label }))} />
+      </Row>
+      <BoolRow k="search.web.matchTheme" title="Match JESTA’s look" desc="Results use JESTA’s colours, font, rounded cards and scrollbars, following your theme and accent colour." />
+      <BoolRow k="search.web.localMatches" title="Show matches from this PC" desc="The JESTA Search bar lists apps, games, files and bookmarks that match your search. This happens on your computer; nothing is sent anywhere." />
+      <BoolRow k="search.web.instantAnswers" title="Instant answers" desc="Shows quick answers such as definitions, calculations and Wikipedia summaries above results." />
+      <BoolRow k="search.web.infinite" title="Load more results as you scroll" />
+      <BoolRow k="search.web.favicons" title="Show site icons" />
+      <BoolRow k="search.web.fullUrls" title="Show full addresses" />
+      <BoolRow k="search.web.autoloadImages" title="Load images automatically" />
+      <BoolRow k="search.web.newTab" title="Open results in a new tab" />
+      <Row title="Where results come from" desc="JESTA Search shows DuckDuckGo’s results. DuckDuckGo says it doesn’t save your searches or build a profile of you. JESTA keeps DuckDuckGo’s name and ads on the page, as DuckDuckGo asks of apps, and adds only a tag (t=jesta) saying the search came from JESTA." />
+    </Group>
   );
 }
 
@@ -222,7 +284,7 @@ function EnginesGroup() {
   return (
     <Group title="Search engine">
       <Row title="Default search engine" desc="Used by the address bar and for web results in the command palette.">
-        <Select value={all.some((e) => e.id === engineId) ? engineId : 'duckduckgo'} onChange={setEngine} width={200} options={all.map((e) => ({ value: e.id, label: e.name }))} />
+        <Select value={all.some((e) => e.id === engineId) ? engineId : 'jesta'} onChange={setEngine} width={200} options={all.map((e) => ({ value: e.id, label: e.name }))} />
       </Row>
       <Row title="Keyword shortcuts" desc={<>Type a keyword then a space in the address bar to search that engine directly, e.g. <Kbd keys="w" /> then your query for Wikipedia.</>} stack>
         <div className="set-engines">
@@ -233,7 +295,7 @@ function EnginesGroup() {
               <span className="set-engine-url ellipsis">{e.url}</span>
               {custom.some((c) => c.id === e.id) ? <IconButton icon="trash-2" size="xs" label={`Remove ${e.name}`} onClick={() => {
                 setCustom(custom.filter((c) => c.id !== e.id));
-                if (engineId === e.id) setEngine('duckduckgo');
+                if (engineId === e.id) setEngine('jesta');
               }} /> : <span />}
             </div>
           ))}
@@ -457,6 +519,10 @@ function DownloadsSection() {
         {dir && <Button variant="ghost" onClick={() => setDir('')}>Use default</Button>}
       </Row>
       <BoolRow k="downloads.askWhere" title="Ask where to save each file" />
+      <BoolRow k="downloads.notifyStart" title="Show a notice when a download starts" desc="A notice always appears when a download finishes." />
+      <Row title="Downloads folder" desc="Open the folder where files are saved.">
+        <Button icon="folder-open" onClick={() => invoke('downloads:openFolder')}>Open folder</Button>
+      </Row>
     </Group>
   );
 }

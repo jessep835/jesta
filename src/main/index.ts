@@ -13,6 +13,7 @@ import { LibraryStore } from './services/library';
 import { MediaStore } from './services/media';
 import { StreamingService } from './services/streaming';
 import { GameActivity } from './services/game-activity';
+import { isLocalHost } from '../shared/omnibox';
 import { SearchService } from './services/search';
 import { Indexer } from './services/indexer';
 import { IpcRouter } from './ipc/router';
@@ -82,6 +83,25 @@ async function main(): Promise<void> {
     });
   }
   webSession.setSpellCheckerLanguages(['en-US']);
+  webSession.setSpellCheckerEnabled(settings.get('browser.spellcheck'));
+
+  // HTTPS-only mode: upgrade page loads to HTTPS, except local addresses and hosts the user allowed.
+  const https = { upgraded: new Set<string>(), allowed: new Set<string>() };
+  for (const s of [webSession, privateSession]) {
+    s.webRequest.onBeforeRequest({ urls: ['http://*/*'] }, (d, cb) => {
+      if (!settings.get('browser.httpsOnly') || d.resourceType !== 'mainFrame') return cb({});
+      try {
+        const u = new URL(d.url);
+        if (isLocalHost(u.hostname) || https.allowed.has(u.hostname)) return cb({});
+        https.upgraded.add(u.hostname);
+        u.protocol = 'https:';
+        if (u.port === '80') u.port = '';
+        cb({ redirectURL: u.toString() });
+      } catch {
+        cb({});
+      }
+    });
+  }
 
   const windows = new Set<JestaWindow>();
   let quitting = false;
@@ -89,6 +109,7 @@ async function main(): Promise<void> {
   const ctx: AppContext = {
     db, settings, workspaces, pins, bookmarks, history, library, media, streaming,
     games: new GameActivity((states) => ctx.broadcast('games:activity', states)),
+    https,
     search: null as unknown as SearchService,
     indexer: null as unknown as Indexer,
     paths, webSession, privateSession,
@@ -171,6 +192,7 @@ async function main(): Promise<void> {
       if (key === 'shortcuts.overrides' || key === '*') for (const w of windows) w.tabs.refreshShortcuts();
       if (key === 'window.trayEnabled' || key === '*') updateTray();
       if (key === 'updates.auto' || key === '*') updater?.onSettingChanged();
+      if (key === 'browser.spellcheck' || key === '*') webSession.setSpellCheckerEnabled(settings.get('browser.spellcheck'));
       if (key === 'games.steamEnabled' || key === 'games.epicEnabled' || key === 'games.gogEnabled') void discoverGames(ctx).then(() => ctx.broadcast('library:changed', { kinds: ['game'] }));
     },
   });

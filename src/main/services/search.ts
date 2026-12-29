@@ -286,7 +286,7 @@ export class SearchService {
       if (cls.kind === 'url') {
         dedup.unshift({ id: `url:${cls.url}`, category: 'web', title: displayUrl(cls.url), subtitle: 'Open website', icon: { kind: 'favicon', src: null, url: cls.url }, action: { type: 'navigate', url: cls.url }, score: 5000, alt: [{ id: 'open-new-tab', label: 'Open in new tab' }], badge: 'Go' });
       } else {
-        dedup.push({ id: `web:${cls.engine.id}`, category: 'web', title: cls.query, subtitle: `Search ${cls.engine.name}`, icon: { kind: 'lucide', name: 'search' }, action: { type: 'search-web', query: cls.query, engineId: cls.engine.id }, score: 1, alt: [{ id: 'open-new-tab', label: 'Search in new tab' }], badge: 'Search' });
+        dedup.push({ id: `web:${cls.engine.id}`, category: 'web', title: cls.query, subtitle: cls.engine.id === 'jesta' ? 'JESTA Search' : `Search ${cls.engine.name}`, icon: { kind: 'lucide', name: 'search' }, action: { type: 'search-web', query: cls.query, engineId: cls.engine.id }, score: 1, alt: [{ id: 'open-new-tab', label: 'Search in new tab' }], badge: 'Search' });
       }
     }
     return { query: text, results: dedup, tookMs: Math.round(performance.now() - t0) };

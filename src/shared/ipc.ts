@@ -111,6 +111,8 @@ export const requests = {
   'search:execute': v.object({ resultId: text(256), action: v.json(4), query: text(512), modifier: v.optional(v.enum(['none', 'newTab', 'reveal', 'copyPath'] as const)) }),
   'search:recent': v.void(),
   'search:suggest': v.object({ text: text(512) }),
+  'search:webSuggest': v.object({ text: text(512) }),
+  'tabs:allowHttp': v.object({ tabId: v.string({ max: 64 }) }),
 
   // library
   'library:query': v.object({ kinds: v.optional(v.array(itemKinds, { max: 6 })), categories: v.optional(v.array(categories, { max: 12 })), text: v.optional(text()), sort: v.optional(v.enum(['name', 'recent', 'modified', 'size', 'frequent', 'added'] as const)), collectionId: v.optional(rowId()), favoritesOnly: v.optional(v.boolean()), offset: v.optional(v.number({ int: true, min: 0 })), limit: v.optional(v.number({ int: true, min: 1, max: 500 })) }),
@@ -270,6 +272,8 @@ export interface Responses {
   'search:execute': void;
   'search:recent': string[];
   'search:suggest': SearchSuggestion[];
+  'search:webSuggest': string[];
+  'tabs:allowHttp': void;
   'library:query': LibraryPage;
   'library:stats': LibraryStats;
   'library:get': LibraryItem | null;

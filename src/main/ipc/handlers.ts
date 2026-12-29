@@ -13,7 +13,8 @@ import { NEW_TAB_URL } from '../browser/tabs';
 import { launchItem, revealItem } from '../launcher';
 import { discoverApps, discoverGames, steamStatus } from '../discovery';
 import { newId } from '../services/ids';
-import { buildSearchUrl, originOf } from '../../shared/omnibox';
+import { originOf } from '../../shared/omnibox';
+import { fetchSuggestions, searchUrlFor } from '../services/web-search';
 import { categoryForExt } from '../../shared/defaults';
 import { v } from '../../shared/validate';
 import type { ResultAction, SettingKey, Settings } from '../../shared/types';
@@ -289,6 +290,12 @@ export function registerHandlers(d: HandlerDeps): void {
     if (!t) return [];
     return ctx.history.urlStats(t, 6).map((h) => ({ text: h.url, kind: 'history' as const }));
   });
+  router.handle('search:webSuggest', async (r, { sender }) => {
+    const t = r.text.trim();
+    if (!t || !ctx.settings.get('browser.searchSuggestions') || win(sender).tabs.isPrivate) return [];
+    return fetchSuggestions(t, ctx.settings.get('search.web.region'));
+  });
+  router.handle('tabs:allowHttp', (r, { sender }) => win(sender).tabs.allowHttp(r.tabId));
   router.handle('search:execute', async (r, { sender }) => {
     const action = actionSchema.parse(r.action) as ResultAction;
     ctx.search.recordPick(r.query, r.resultId);
@@ -302,7 +309,7 @@ export function registerHandlers(d: HandlerDeps): void {
         break;
       case 'search-web': {
         const engine = ctx.search.engines().find((e) => e.id === action.engineId) ?? ctx.search.engines()[0];
-        const url = buildSearchUrl(engine, action.query);
+        const url = searchUrlFor(ctx.settings, engine, action.query);
         if (mod === 'newTab') w.tabs.create({ url });
         else openInCurrentOrNew(w, url);
         w.send('surface', { surface: 'browser' });

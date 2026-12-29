@@ -40,6 +40,7 @@ export class DownloadManager {
     if (!this.ctx.settings.get('downloads.askWhere')) item.setSavePath(this.uniquePath(this.directory(), item.getFilename()));
     else item.setSaveDialogOptions({ defaultPath: join(this.directory(), item.getFilename()) });
     const live: Live = { item, lastBytes: 0, lastTime: Date.now(), speed: 0 };
+    if (this.ctx.settings.get('downloads.notifyStart')) this.ctx.broadcast('toast', { id: newId(), kind: 'info', title: 'Downloading', body: item.getFilename() });
     this.live.set(id, live);
     const now = Date.now();
     if (persist) {

@@ -10,7 +10,9 @@ import type { StoredTab } from '../services/workspaces';
 import { fetchFavicon } from './favicons';
 import { showPageMenu } from './pagemenu';
 import { compactGroups, cycleIndex, insertionIndex, moveTab, nextActiveAfterClose, normaliseOrder } from './tablist';
-import { classifyInput, buildSearchUrl, isAllowedScheme, originOf } from '../../shared/omnibox';
+import { classifyInput, isAllowedScheme, originOf } from '../../shared/omnibox';
+import { parseResultsUrl, resultsCss } from '../../shared/jesta-search';
+import { searchTheme, searchUrlFor, usingJestaSearch } from '../services/web-search';
 import { accelFromInput, resolveShortcuts, PAGE_PASSTHROUGH } from '../../shared/shortcuts';
 import type { SecurityState, TabGroup, TabState, WindowTabsState, Rect } from '../../shared/types';
 import { READER_SCRIPT } from './reader';
@@ -217,7 +219,8 @@ export class TabManager {
         nodeIntegrationInSubFrames: false,
         webSecurity: true,
         allowRunningInsecureContent: false,
-        spellcheck: true,
+        spellcheck: this.ctx.settings.get('browser.spellcheck'),
+        autoplayPolicy: this.ctx.settings.get('browser.autoplay') === 'block' ? 'document-user-activation-required' : 'no-user-gesture-required',
         backgroundThrottling: true,
         safeDialogs: true,
         navigateOnDragDrop: false,
@@ -326,7 +329,7 @@ export class TabManager {
     if (isAllowedScheme(input)) return input;
     const engines = this.ctx.search.engines();
     const r = classifyInput(input, engines, this.ctx.settings.get('browser.searchEngine'));
-    return r.kind === 'url' ? r.url : buildSearchUrl(r.engine, r.query);
+    return r.kind === 'url' ? r.url : searchUrlFor(this.ctx.settings, r.engine, r.query);
   }
 
   activate(id: string): void {
@@ -529,11 +532,34 @@ export class TabManager {
     this.changed();
   }
 
+  /** When HTTPS-only mode upgraded this address and it failed, the plain-HTTP address to offer. */
+  private httpFallbackFor(url: string): string | undefined {
+    if (!this.ctx.settings.get('browser.httpsOnly')) return undefined;
+    try {
+      const u = new URL(url);
+      if (u.protocol !== 'https:' || !this.ctx.https.upgraded.has(u.hostname)) return undefined;
+      u.protocol = 'http:';
+      return u.toString();
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Load a page over plain HTTP after the user chose to, for the rest of this session. */
+  allowHttp(id: string): void {
+    const t = this.tabs.find((x) => x.id === id);
+    const fallback = t?.error?.httpFallback;
+    if (!t || !fallback) return;
+    this.ctx.https.allowed.add(new URL(fallback).hostname);
+    this.navigate(id, fallback);
+  }
+
   private siteZoom(url: string): number {
+    const fallback = this.ctx.settings.get('browser.defaultZoom') || 1;
     const origin = originOf(url);
-    if (!origin || this.isPrivate) return 1;
+    if (!origin || this.isPrivate) return fallback;
     const row = this.ctx.db.get<{ value: string }>("SELECT value FROM site_settings WHERE origin = ? AND key = 'zoom'", origin);
-    return row ? Number(row.value) || 1 : 1;
+    return row ? Number(row.value) || fallback : fallback;
   }
 
   // ── find in page ──────────────────────────────────────────────────────
@@ -654,6 +680,11 @@ export class TabManager {
       this.emitState();
     });
     wc.on('did-navigate', (_e, url) => this.onNavigated(t, wc, url, true));
+    // JESTA Search: restyle results pages to JESTA's look (restyling only; nothing is hidden).
+    wc.on('dom-ready', () => {
+      if (!isMine() || !usingJestaSearch(this.ctx.settings) || !this.ctx.settings.get('search.web.matchTheme')) return;
+      if (parseResultsUrl(wc.getURL())) wc.insertCSS(resultsCss(searchTheme(this.ctx.settings))).catch(() => undefined);
+    });
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (isMainFrame) this.onNavigated(t, wc, url, false);
     });
@@ -677,7 +708,7 @@ export class TabManager {
     });
     wc.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
       if (!isMainFrame || code === -3 /* ABORTED */ || !isMine()) return;
-      t.error = { code, description, url };
+      t.error = { code, description, url, httpFallback: this.httpFallbackFor(url) };
       t.loading = false;
       this.emitState();
     });
@@ -719,7 +750,7 @@ export class TabManager {
       const engine = this.ctx.search.engines().find((e) => e.id === this.ctx.settings.get('browser.searchEngine')) ?? this.ctx.search.engines()[0];
       showPageMenu(wc, params, {
         openInNewTab: (url, background) => this.create({ url, background, openerId: t.id }),
-        searchFor: (text) => this.create({ url: buildSearchUrl(engine, text), openerId: t.id }),
+        searchFor: (text) => this.create({ url: searchUrlFor(this.ctx.settings, engine, text), openerId: t.id }),
         saveUrl: (url) => this.saveUrl(wc, url),
         bookmarkLink: (url, title) => {
           this.ctx.bookmarks.add({ url, title });

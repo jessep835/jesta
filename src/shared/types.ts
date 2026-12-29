@@ -37,6 +37,22 @@ export interface Settings {
   'browser.blockPopups': boolean;
   'browser.doNotTrack': boolean;
   'browser.confirmCloseMultiple': boolean;
+  'browser.searchSuggestions': boolean;
+  'browser.httpsOnly': boolean;
+  'browser.defaultZoom': number;
+  'browser.autoplay': 'allow' | 'block';
+  'browser.spellcheck': boolean;
+  'search.web.safe': 'strict' | 'moderate' | 'off';
+  'search.web.region': string;
+  'search.web.newTab': boolean;
+  'search.web.favicons': boolean;
+  'search.web.fullUrls': boolean;
+  'search.web.infinite': boolean;
+  'search.web.instantAnswers': boolean;
+  'search.web.autoloadImages': boolean;
+  'search.web.matchTheme': boolean;
+  'search.web.localMatches': boolean;
+  'downloads.notifyStart': boolean;
   'search.includeFiles': boolean;
   'search.includeHistory': boolean;
   'search.rememberQueries': boolean;
@@ -89,7 +105,8 @@ export interface TabState {
   /** True when the tab has no live WebContents (restored lazily). */
   discarded: boolean;
   private: boolean;
-  error: { code: number; description: string; url: string } | null;
+  /** httpFallback: the plain-HTTP address, when HTTPS-only mode upgraded this page and it failed. */
+  error: { code: number; description: string; url: string; httpFallback?: string } | null;
   crashed: boolean;
 }
 

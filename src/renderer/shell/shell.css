@@ -983,3 +983,100 @@
   color: var(--text-2);
   word-break: break-word;
 }
+
+/* ── JESTA Search bar (above results pages) ─────────────────────────── */
+.jsearch-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-sunken);
+  flex: none;
+  min-width: 0;
+  animation: fade-in var(--t-fast) var(--ease);
+}
+.jsearch-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.jsearch-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  color: var(--text-on-accent);
+  background: var(--accent);
+}
+.jsearch-name {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.01em;
+}
+.jsearch-src {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.jsearch-local {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+.jsearch-label {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.jsearch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: 190px;
+  padding: 0 10px 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+.jsearch-chip:hover {
+  border-color: var(--accent-line);
+  background: var(--bg-raised-hover);
+}
+.jsearch-chip > :first-child {
+  flex: none;
+}
+.jsearch-spacer {
+  flex: 1;
+}
+.jsearch-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+@media (max-width: 1100px) {
+  .jsearch-src,
+  .jsearch-filters > .jsearch-label {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .jsearch-local {
+    display: none;
+  }
+}

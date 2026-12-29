@@ -128,3 +128,39 @@ Verified in a scratch profile:
 - Genshin Impact was discovered from Epic with its cover.
 - Notepad, added as a test game, went Starting… → Playing → back to Play when it was closed.
 - Real Steam/Epic games were not launched during testing.
+
+## JESTA Search and browser settings (v0.3.0)
+
+**JESTA Search** is the new default engine (keyword `j`).
+
+*Where results come from*
+- Web results are DuckDuckGo's real results page. JESTA does not copy results out of other sites' pages.
+- An automated fetch of DuckDuckGo's results was met with its bot check. JESTA does not try to get around it.
+
+*How it looks like JESTA*
+- JESTA sets colours, font, region, SafeSearch and behaviour through the URL settings DuckDuckGo documents.
+- It never sets the branding or ad parameters (`ko`, `kr`, `k1`, `k4`), because DuckDuckGo asks apps not to.
+- A JESTA page style adds rounded result cards, JESTA spacing, focus rings and scrollbars. It restyles only and hides nothing; a test enforces this.
+
+*JESTA's additions*
+- A JESTA Search bar above results: matches from this PC (found locally), SafeSearch, and a settings button.
+- The address bar shows "JESTA Search · query" instead of the long address.
+- Search suggestions use DuckDuckGo's suggestion endpoint, the same one browsers use for it. Sent without cookies, never in private windows, and can be turned off.
+
+**New settings**
+- *JESTA Search:* SafeSearch, region, match JESTA's look, show matches from this PC, instant answers, infinite scroll, site icons, full addresses, auto-load images, open results in a new tab.
+- *Browsing:*
+  - Search suggestions.
+  - HTTPS-only mode: upgrades page loads except local addresses. On failure it explains the risk and offers "Continue to HTTP site" for the session.
+  - Default zoom, autoplay, spell check.
+- *Downloads:* show a notice when a download starts, open the downloads folder.
+
+**Fix:** switching Settings sections crashed the whole window. An effect returned `scrollTo()`, which newer Chromium makes return a Promise, so React treated it as a cleanup function.
+
+**Verified in a scratch profile**
+- A search loaded 10 results, with no bot check, in JESTA's colours and font and with 12px rounded cards.
+- The bar showed Warframe from this PC.
+- Switching SafeSearch to Strict reloaded the page with `kp=1`, and DuckDuckGo showed "Safe search: strict".
+- Suggestions appeared while typing.
+- HTTPS-only: example.com was upgraded. neverssl.com showed the warning, and Continue loaded it.
+- All 12 Settings sections opened without errors.

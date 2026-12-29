@@ -89,6 +89,7 @@ const ACTIONS: Record<string, () => void | Promise<unknown>> = {
   'nav.home': nav('home'),
   'nav.library': nav('library'),
   'nav.games': nav('games'),
+  'nav.movies': nav('movies'),
   'nav.media': nav('media'),
   'nav.downloads': nav('downloads'),
   'nav.history': nav('history'),

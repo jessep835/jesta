@@ -17,7 +17,9 @@ const VALIDATORS: { [K in SettingKey]: Validator } = {
   'appearance.sidebar': oneOf('compact', 'expanded'),
   'appearance.density': oneOf('comfortable', 'compact'),
   'appearance.reduceMotion': isBool,
-  'sidebar.items': (v) => isStrArr(v) && (v as string[]).every((s) => ['home', 'browser', 'library', 'games', 'media', 'workspaces', 'downloads', 'history', 'bookmarks', 'settings'].includes(s)),
+  'sidebar.items': (v) => isStrArr(v) && (v as string[]).every((s) => ['home', 'browser', 'library', 'games', 'movies', 'media', 'workspaces', 'downloads', 'history', 'bookmarks', 'settings'].includes(s)),
+  'sidebar.offered': (v) => isStrArr(v),
+  'movies.continueWatching': isBool,
   'browser.homepage': (v) => isStr(v) && (v as string).length < 4096,
   'browser.startup': oneOf('restore', 'home', 'homepage'),
   'browser.searchEngine': isStr,
@@ -78,6 +80,9 @@ const VALIDATORS: { [K in SettingKey]: Validator } = {
   'updates.auto': isBool,
 };
 
+/** Sidebar sections that existed before JESTA started tracking which ones it had offered. */
+const LEGACY_SURFACES = ['home', 'browser', 'library', 'games', 'media', 'workspaces', 'downloads', 'history', 'bookmarks'];
+
 export class SettingsStore extends EventEmitter {
   private values: Settings;
 
@@ -93,6 +98,29 @@ export class SettingsStore extends EventEmitter {
         /* ignore corrupt value; default stays */
       }
     }
+    this.offerNewSurfaces(db);
+  }
+
+  /**
+   * Someone who customised the sidebar before a new section existed should still get it once:
+   * it is inserted where the default list has it. Removing it afterwards sticks.
+   */
+  private offerNewSurfaces(db: Database): void {
+    const stored = db.get<{ value: string }>("SELECT value FROM settings WHERE key = 'sidebar.items'");
+    const offered = new Set<string>(db.get<{ value: string }>("SELECT value FROM settings WHERE key = 'sidebar.offered'") ? this.values['sidebar.offered'] : stored ? LEGACY_SURFACES : DEFAULT_SETTINGS['sidebar.items']);
+    const defaults = DEFAULT_SETTINGS['sidebar.items'];
+    const fresh = defaults.filter((s) => !offered.has(s));
+    if (!fresh.length && db.get("SELECT 1 FROM settings WHERE key = 'sidebar.offered'")) return;
+    if (stored && fresh.length) {
+      const items = [...this.values['sidebar.items']];
+      for (const s of fresh) {
+        if (items.includes(s)) continue;
+        const before = defaults.slice(0, defaults.indexOf(s)).reverse().find((p) => items.includes(p));
+        items.splice(before ? items.indexOf(before) + 1 : 0, 0, s);
+      }
+      this.set('sidebar.items', items);
+    }
+    this.set('sidebar.offered', [...defaults]);
   }
 
   all(): Settings {

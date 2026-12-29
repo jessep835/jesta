@@ -19,6 +19,7 @@ const SECTIONS: { id: string; label: string; icon: string }[] = [
   { id: 'search', label: 'Search', icon: 'search' },
   { id: 'library', label: 'Library', icon: 'library' },
   { id: 'games', label: 'Games', icon: 'gamepad-2' },
+  { id: 'movies', label: 'Movies', icon: 'clapperboard' },
   { id: 'media', label: 'Media', icon: 'music' },
   { id: 'workspaces', label: 'Workspaces', icon: 'layers' },
   { id: 'downloads', label: 'Downloads', icon: 'download' },
@@ -91,6 +92,7 @@ export default function SettingsView() {
           {current.id === 'search' && <SearchSection />}
           {current.id === 'library' && <LibrarySection />}
           {current.id === 'games' && <GamesSection />}
+          {current.id === 'movies' && <MoviesSection />}
           {current.id === 'media' && <MediaSection />}
           {current.id === 'workspaces' && <WorkspacesSection />}
           {current.id === 'downloads' && <DownloadsSection />}
@@ -107,11 +109,11 @@ export default function SettingsView() {
 
 // ── Appearance ────────────────────────────────────────────────────────────
 const SURFACE_LABELS: Record<Surface, { label: string; icon: string }> = {
-  home: { label: 'Home', icon: 'house' }, browser: { label: 'Browser', icon: 'globe' }, library: { label: 'Library', icon: 'library' }, games: { label: 'Games', icon: 'gamepad-2' },
+  home: { label: 'Home', icon: 'house' }, browser: { label: 'Browser', icon: 'globe' }, library: { label: 'Library', icon: 'library' }, games: { label: 'Games', icon: 'gamepad-2' }, movies: { label: 'Movies', icon: 'clapperboard' },
   media: { label: 'Media', icon: 'music' }, workspaces: { label: 'Workspaces', icon: 'layers' }, downloads: { label: 'Downloads', icon: 'download' }, history: { label: 'History', icon: 'history' },
   bookmarks: { label: 'Bookmarks', icon: 'bookmark' }, settings: { label: 'Settings', icon: 'settings' },
 };
-const ALL_ITEMS: Surface[] = ['home', 'browser', 'library', 'games', 'media', 'workspaces', 'downloads', 'history', 'bookmarks'];
+const ALL_ITEMS: Surface[] = ['home', 'browser', 'library', 'games', 'movies', 'media', 'workspaces', 'downloads', 'history', 'bookmarks'];
 
 function Appearance() {
   const [theme, setTheme] = useSetting('appearance.theme');
@@ -454,6 +456,34 @@ function LibrarySection() {
 }
 
 // ── Games ─────────────────────────────────────────────────────────────────
+function MoviesSection() {
+  const { data: catalog } = useLive(() => invoke('movies:catalog'), []);
+  const { data: state } = useLive(() => invoke('movies:state'), ['movies:changed']);
+  const watched = Object.keys(state?.progress ?? {}).length;
+  return (
+    <>
+      <Group title="Watching">
+        <BoolRow k="movies.continueWatching" title="Remember where I stopped" desc="Shows Continue watching and resumes films where you left off. Kept on this PC; private windows never record anything." />
+        <Row title="Watch history" desc={watched ? `${watched} film${watched === 1 ? '' : 's'} started or watched.` : 'Nothing watched yet.'}>
+          <Button disabled={!watched} icon="trash-2" onClick={() => invoke('movies:forget', {})}>Clear</Button>
+        </Row>
+      </Group>
+      <Group title="Where the films come from">
+        <Row
+          stack
+          title={catalog ? `${catalog.films.length.toLocaleString()} free films` : 'Film catalog'}
+          desc={
+            <>
+              Every film is legally free to watch: Wikidata records it as public domain in the United States, or it was released {catalog?.cutoffYear ?? 1930} or earlier. Video streams from the Internet Archive, a non-profit library. Summaries and posters come from Wikipedia. No account, no ads, and nothing about you is sent beyond the normal requests for the video.
+              {catalog?.generated && ` Catalog checked ${new Date(catalog.generated).toLocaleDateString()}; it is updated with JESTA.`}
+            </>
+          }
+        />
+      </Group>
+    </>
+  );
+}
+
 function GamesSection() {
   const { data: steam, reload } = useLive(() => invoke('games:steamStatus'), ['library:changed']);
   const [enabled] = useSetting('games.steamEnabled');

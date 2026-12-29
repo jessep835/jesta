@@ -249,3 +249,36 @@ Verified in a scratch profile: Minecraft for Windows, Minecraft Launcher and Rob
 
 **Not verified**
 - Netflix and Spotify playback: there was no account to test with, and builds aren't VMP-signed yet.
+
+## Movies (v0.5.0)
+
+**What it is**
+- A new Movies section in the sidebar (Ctrl+Shift+F) streams 1,062 free films inside JESTA's own player. No account, no ads.
+- Today's pick, genre rows, search, My list, Continue watching, details with Wikipedia summaries and posters, subtitles where the Archive has them, and full screen.
+- Keyboard: Space/K, ←/→, ↑/↓, F, M, C, Esc.
+- "Watch <film>" in Ctrl+K plays a film directly.
+
+**Only legal sources**
+- Pirate sites were deliberately not used.
+- A film is listed only if Wikidata records it as public domain in the United States, or it was released at least 96 years ago, and an Internet Archive copy of it really plays.
+- Copyright statements that apply only to other countries are ignored. That's why Metropolis is in, while Psycho and Rebecca are out.
+- `scripts/build-movie-catalog.mjs` builds `data/movies.json` at release time and checks every film's Archive copy with the same code the player uses (`src/main/movies/archive.ts`).
+
+**Newer films**
+- Recent, well-known films are never public domain, so the Movies page links to Tubi and Pluto TV, which are free with ads and need no account.
+- Searching in Movies offers "Search Tubi for …". Tubi loaded in JESTA with its catalog on the test PC; availability depends on the country.
+
+**Other changes**
+- Sidebar sections added in an update now appear once for people with a customised sidebar; removing them afterwards sticks.
+
+**Verified in a real JESTA window**
+- His Girl Friday streamed at full length; seeking worked.
+- Automatic subtitles loaded 1,286 lines and sit above the controls.
+- Closing saved the position, Continue watching appeared, and after a restart it resumed at 46:41.
+- Quitting with a film open kept the position.
+- "watch the general" and "play night of the living dead" offered the film.
+
+**Known limits**
+- The Archive's automatic subtitles are often inaccurate.
+- Many classics with no Archive link on Wikidata (for example Chaplin's The Kid) are not in this catalog. The generator can now match them by title and year, but that run takes over 10 minutes, so it is left for a later release.
+- Once, a half-watched film was marked as finished. It could not be reproduced; progress saving now waits until the video has loaded and has a stricter "finished" rule.

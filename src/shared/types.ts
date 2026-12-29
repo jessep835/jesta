@@ -8,6 +8,7 @@ export type Surface =
   | 'home'
   | 'library'
   | 'games'
+  | 'movies'
   | 'media'
   | 'workspaces'
   | 'downloads'
@@ -30,6 +31,8 @@ export interface Settings {
   'appearance.density': 'comfortable' | 'compact';
   'appearance.reduceMotion': boolean;
   'sidebar.items': Surface[];
+  'sidebar.offered': string[];
+  'movies.continueWatching': boolean;
   'browser.homepage': string;
   'browser.startup': 'restore' | 'home' | 'homepage';
   'browser.searchEngine': string;
@@ -353,7 +356,7 @@ export interface PlaybackState {
 }
 
 // ── Search ────────────────────────────────────────────────────────────────
-export type ResultCategory = 'top' | 'action' | 'app' | 'game' | 'file' | 'folder' | 'web' | 'bookmark' | 'history' | 'page' | 'media' | 'workspace' | 'command' | 'setting' | 'tab';
+export type ResultCategory = 'top' | 'action' | 'app' | 'game' | 'file' | 'folder' | 'web' | 'bookmark' | 'history' | 'page' | 'media' | 'movie' | 'workspace' | 'command' | 'setting' | 'tab';
 
 export type ResultAction =
   | { type: 'navigate'; url: string }
@@ -367,7 +370,8 @@ export type ResultAction =
   | { type: 'open-setting'; section: string }
   | { type: 'copy'; text: string }
   | { type: 'play-radio'; tag: string; label: string }
-  | { type: 'play-search'; query: string };
+  | { type: 'play-search'; query: string }
+  | { type: 'open-movie'; movieId: string; play: boolean };
 
 export interface SearchResult {
   id: string;
@@ -417,3 +421,37 @@ export interface UpdateStatus {
 }
 
 export interface ToastMessage { id: string; kind: 'info' | 'success' | 'error'; title: string; body?: string }
+
+// ── Movies ─────────────────────────────────────────────────────────────────
+export interface Movie {
+  /** Wikidata id, e.g. "Q47703". */
+  id: string;
+  title: string;
+  year: number | null;
+  minutes: number | null;
+  genres: string[];
+  directors: string[];
+  cast: string[];
+  /** Short Wikidata description. */
+  blurb: string;
+  /** Opening of the English Wikipedia article (CC BY-SA). */
+  plot: string;
+  poster: string | null;
+  wiki: string | null;
+  imdb: string | null;
+  popularity: number;
+  /** Best available video height. */
+  quality: number;
+  /** Why it is free: marked public domain, or old enough to have entered it. */
+  basis: 'pd' | 'age';
+  /** Internet Archive item ids, best first. */
+  sources: string[];
+}
+export interface MoviePlayback {
+  movieId: string;
+  source: string;
+  page: string;
+  parts: { url: string; seconds: number; height: number }[];
+  subtitles: { name: string; label: string }[];
+}
+export interface MovieProgress { part: number; position: number; total: number; finished: boolean; updatedAt: number }

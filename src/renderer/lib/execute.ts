@@ -1,3 +1,4 @@
+import { openMovie } from './movies';
 import { invoke } from './api';
 import { runAction } from './actions';
 import { useApp } from '../stores/app';
@@ -52,6 +53,9 @@ export async function executeResult(r: SearchResult, query: string, modifier: Mo
         app.toast({ kind: 'info', title: `Playing ${tracks[0].title}`, body: `${tracks[0].artist} · from Audius` });
         break;
       }
+      case 'open-movie':
+        openMovie(a.movieId, a.play);
+        break;
       default:
         break;
     }

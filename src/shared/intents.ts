@@ -99,6 +99,7 @@ export type Intent =
   | { kind: 'resume-game' }
   | { kind: 'mood'; tag: string; label: string }
   | { kind: 'play'; what: string }
+  | { kind: 'watch'; what: string }
   | { kind: 'media'; command: 'media.toggle' | 'media.next' | 'media.prev' };
 
 export function parseIntent(input: string): Intent | null {
@@ -108,6 +109,8 @@ export function parseIntent(input: string): Intent | null {
   if (/^(pause|stop)( (the )?(music|song|radio|track))?$/.test(q) || /^(resume|unpause) (the )?(music|song|radio)$/.test(q)) return { kind: 'media', command: 'media.toggle' };
   if (/^(next|skip)( (song|track))?$/.test(q)) return { kind: 'media', command: 'media.next' };
   if (/^(previous|prev|last|back)( (song|track))$/.test(q) || q === 'previous song') return { kind: 'media', command: 'media.prev' };
+  const w = /^(?:watch|stream|see)\s+(?:the (?:movie|film)\s+)?(.+)$/.exec(q);
+  if (w && w[1].trim().length >= 2) return { kind: 'watch', what: w[1].trim() };
   const m = /^(?:play|put on|listen to)\s+(.+)$/.exec(q);
   const moodText = m ? m[1] : /(music|radio|songs|playlist|vibes)$/.test(q) ? q : null;
   if (moodText) {

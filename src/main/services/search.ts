@@ -3,6 +3,7 @@
 // a ranked, categorised list. Everything runs locally; nothing leaves the machine.
 
 import { evalMath, formatNumber, parseIntent } from '../../shared/intents';
+import type { Movie } from '../../shared/types';
 import type { Database } from '../db/database';
 import type { LibraryStore } from './library';
 import type { MediaStore } from './media';
@@ -55,6 +56,7 @@ export const SETTING_SECTIONS: { id: string; title: string; keywords: string }[]
   { id: 'search', title: 'Search', keywords: 'command palette shortcut files history' },
   { id: 'library', title: 'Library', keywords: 'index folders scanning exclusions' },
   { id: 'games', title: 'Games', keywords: 'steam launcher' },
+  { id: 'movies', title: 'Movies', keywords: 'films watch cinema tv' },
   { id: 'media', title: 'Media', keywords: 'music folders volume playback' },
   { id: 'workspaces', title: 'Workspaces', keywords: 'spaces' },
   { id: 'downloads', title: 'Downloads', keywords: 'location folder ask' },
@@ -80,6 +82,8 @@ export interface SearchDeps {
   workspaces: WorkspaceStore;
   settings: SettingsStore;
   openTabs: () => TabState[];
+  /** The free film catalog, when available. */
+  movies?: () => Movie[];
 }
 
 export function itemIcon(item: LibraryItem): SearchResult['icon'] {
@@ -147,6 +151,15 @@ export class SearchService {
   }
 
   /** Plain-English requests, answered first. Everything here is local and deterministic. */
+  private bestFilm(what: string): { f: Movie; m: number } | null {
+    let best: { f: Movie; m: number } | null = null;
+    for (const f of this.d.movies?.() ?? []) {
+      const m = fuzzyMatch(what, f.title).score + Math.min(40, f.popularity / 4);
+      if (m > (best?.m ?? 0)) best = { f, m };
+    }
+    return best && best.m >= 600 ? best : null;
+  }
+
   private actions(q: string, out: SearchResult[]): void {
     const n = evalMath(q);
     if (n !== null) {
@@ -165,7 +178,12 @@ export class SearchService {
     } else if (intent.kind === 'media') {
       const c = COMMANDS.find((x) => x.id === intent.command)!;
       out.push({ id: `cmd:${c.id}`, category: 'action', title: c.title, subtitle: 'Music', icon: { kind: 'lucide', name: c.icon }, action: { type: 'command', commandId: c.id }, score: 9000, badge: 'Run' });
+    } else if (intent.kind === 'watch') {
+      const film = this.bestFilm(intent.what);
+      if (film) out.push({ id: `movie:${film.f.id}`, category: 'action', title: `Watch ${film.f.title}`, subtitle: `${[film.f.year, film.f.directors[0]].filter(Boolean).join(' · ')} · free in JESTA Movies`, icon: film.f.poster ? { kind: 'image', src: film.f.poster } : { kind: 'lucide', name: 'clapperboard' }, action: { type: 'open-movie', movieId: film.f.id, play: true }, score: 9200, badge: 'Watch' });
     } else if (intent.kind === 'play') {
+      const film = this.bestFilm(intent.what);
+      if (film && film.m >= 850) out.push({ id: `movie:${film.f.id}`, category: 'action', title: `Watch ${film.f.title}`, subtitle: `${film.f.year ?? ''} film · free in JESTA Movies`, icon: film.f.poster ? { kind: 'image', src: film.f.poster } : { kind: 'lucide', name: 'clapperboard' }, action: { type: 'open-movie', movieId: film.f.id, play: true }, score: 8600, badge: 'Watch' });
       let best: { it: (typeof games)[number]; m: number } | null = null;
       for (const it of games) {
         const m = fuzzyMatch(intent.what, it.name).score;
@@ -270,6 +288,15 @@ export class SearchService {
     }
 
     // Media
+    if (want('media') && q.length >= 3) {
+      let n = 0;
+      for (const f of this.d.movies?.() ?? []) {
+        const m = bestFieldMatch(q, [[f.title, 1], [f.directors.join(' '), 0.7]]);
+        if (m < 600) continue;
+        push({ id: `movie:${f.id}`, category: 'movie', title: f.title, subtitle: [f.year, f.directors[0], 'free film'].filter(Boolean).join(' · '), icon: f.poster ? { kind: 'image', src: f.poster } : { kind: 'lucide', name: 'clapperboard' }, action: { type: 'open-movie', movieId: f.id, play: false }, badge: 'Details' }, m, WEIGHT.media, 0, Math.min(10, f.popularity / 10));
+        if (++n >= 8) break;
+      }
+    }
     if (want('media')) {
       const tracks = this.d.media.tracks({ text: q }).slice(0, 60);
       for (const tr of tracks) {

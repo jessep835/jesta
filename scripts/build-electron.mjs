@@ -8,6 +8,8 @@ mkdirSync('dist/preload', { recursive: true });
 copyFileSync(createRequire(import.meta.url).resolve('@ghostery/adblocker-electron-preload'), 'dist/preload/adblock.cjs');
 
 // Smart search runs ONNX Runtime's WebAssembly build in a worker; ship only the files it loads.
+mkdirSync('dist/movies', { recursive: true });
+copyFileSync('data/movies.json', 'dist/movies/catalog.json');
 mkdirSync('dist/ml', { recursive: true });
 for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) copyFileSync(`node_modules/onnxruntime-web/dist/${f}`, `dist/ml/${f}`);
 

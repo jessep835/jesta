@@ -49,6 +49,7 @@ const actionSchema = v.union(
   v.object({ type: v.literal('copy'), text: v.string({ max: 200 }) }),
   v.object({ type: v.literal('play-radio'), tag: v.string({ max: 60 }), label: v.string({ max: 60 }) }),
   v.object({ type: v.literal('play-search'), query: v.string({ max: 120 }) }),
+  v.object({ type: v.literal('open-movie'), movieId: v.string({ max: 20, pattern: /^Q\d+$/ }), play: v.boolean() }),
 );
 
 export function registerHandlers(d: HandlerDeps): void {
@@ -157,6 +158,26 @@ export function registerHandlers(d: HandlerDeps): void {
   };
   router.handle('adblock:status', () => adblockStatus());
   router.handle('drm:status', () => drmStatus());
+  // ── movies ──────────────────────────────────────────────────────────
+  const moviesChanged = () => ctx.broadcast('movies:changed', undefined);
+  router.handle('movies:catalog', () => ctx.movies.list());
+  router.handle('movies:state', () => ctx.movies.state());
+  router.handle('movies:playback', (r) => ctx.movies.playback(r.movieId));
+  router.handle('movies:subtitle', (r) => ctx.movies.subtitle(r.movieId, r.source, r.name));
+  router.handle('movies:setProgress', (r, { sender }) => {
+    // Private windows and "Continue watching" switched off leave no trace.
+    if (win(sender).isPrivate || !ctx.settings.get('movies.continueWatching')) return;
+    ctx.movies.setProgress(r.movieId, r.part, r.position, r.total, r.elapsed);
+    moviesChanged();
+  });
+  router.handle('movies:setListed', (r) => {
+    ctx.movies.setListed(r.movieId, r.listed);
+    moviesChanged();
+  });
+  router.handle('movies:forget', (r) => {
+    ctx.movies.forgetProgress(r.movieId);
+    moviesChanged();
+  });
   router.handle('games:playtime', () => {
     const tracked = ctx.playtime.summary();
     const running = ctx.games.runningSince();

@@ -74,7 +74,7 @@ try {
   }
   await run(`await window.jesta.invoke('settings:set', { key: 'firstRun.completed', value: true }); return true`);
   await sleep(800);
-  const surfaces = ['Home', 'Browser', 'Library', 'Games', 'Media', 'Workspaces', 'Downloads', 'History', 'Bookmarks', 'Settings'];
+  const surfaces = ['Home', 'Browser', 'Library', 'Games', 'Movies', 'Media', 'Workspaces', 'Downloads', 'History', 'Bookmarks', 'Settings'];
   for (const s of surfaces) {
     await run(`const b = [...document.querySelectorAll('nav button, nav a, aside button')].find((x) => x.innerText.trim() === ${JSON.stringify(s)}); if (!b) throw new Error('no nav item ${s}'); b.click(); return true`);
     await check(`screen: ${s}`);

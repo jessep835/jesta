@@ -17,6 +17,7 @@ import { isLocalHost } from '../shared/omnibox';
 import { AdBlocker } from './services/adblock';
 import { PageMemory } from './services/page-memory';
 import { PlayStore } from './services/playtime';
+import { Movies } from './movies/movies';
 import { Embedder } from './ml/embedder';
 import { startDrm } from './services/drm';
 import { PasswordStore } from './services/passwords';
@@ -139,6 +140,7 @@ async function main(): Promise<void> {
       },
     ),
     playtime,
+    movies: new Movies(join(ROOT, 'dist', 'movies', 'catalog.json'), db),
     https,
     adblock,
     pageMemory: new PageMemory(db),
@@ -150,7 +152,7 @@ async function main(): Promise<void> {
       for (const w of windows) w.send(event, payload);
     },
   };
-  ctx.search = new SearchService({ db, library, media, bookmarks, history, workspaces, settings, openTabs: () => [...windows].flatMap((w) => w.tabs.allTabs()) });
+  ctx.search = new SearchService({ db, library, media, bookmarks, history, workspaces, settings, openTabs: () => [...windows].flatMap((w) => w.tabs.allTabs()), movies: () => ctx.movies.list().films });
   // Worker threads cannot execute from inside an asar archive; the packaged build unpacks the worker.
   const workerPath = join(ROOT, 'dist', 'main', 'indexer-worker.cjs').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
   ctx.indexer = new Indexer(workerPath, library, media, settings, paths.art);

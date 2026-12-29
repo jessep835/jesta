@@ -22,6 +22,7 @@ const SCOPES: { id: Scope; label: string; icon: string }[] = [
 const SUGGESTED: SearchResult[] = [
   { id: 'cmd:tab.new', category: 'command', title: 'New tab', subtitle: 'Command', icon: { kind: 'lucide', name: 'plus' }, score: 0, action: { type: 'command', commandId: 'tab.new' }, badge: 'Run' },
   { id: 'cmd:nav.library', category: 'command', title: 'Open Library', subtitle: 'Command', icon: { kind: 'lucide', name: 'library' }, score: 0, action: { type: 'command', commandId: 'nav.library' }, badge: 'Run' },
+  { id: 'cmd:nav.movies', category: 'command', title: 'Open Movies', subtitle: 'Command', icon: { kind: 'lucide', name: 'clapperboard' }, score: 0, action: { type: 'command', commandId: 'nav.movies' }, badge: 'Run' },
   { id: 'cmd:nav.games', category: 'command', title: 'Open Games', subtitle: 'Command', icon: { kind: 'lucide', name: 'gamepad-2' }, score: 0, action: { type: 'command', commandId: 'nav.games' }, badge: 'Run' },
   { id: 'cmd:workspace.new', category: 'command', title: 'Create workspace', subtitle: 'Command', icon: { kind: 'lucide', name: 'square-plus' }, score: 0, action: { type: 'command', commandId: 'workspace.new' }, badge: 'Run' },
   { id: 'cmd:theme.toggle', category: 'command', title: 'Toggle light / dark theme', subtitle: 'Command', icon: { kind: 'lucide', name: 'sun-moon' }, score: 0, action: { type: 'command', commandId: 'theme.toggle' }, badge: 'Run' },

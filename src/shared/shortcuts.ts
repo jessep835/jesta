@@ -38,6 +38,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'nav.home', label: 'Home', group: 'Navigation', default: 'Alt+Home', allowInInput: true },
   { id: 'nav.library', label: 'Library', group: 'Navigation', default: 'Ctrl+Shift+L', allowInInput: true },
   { id: 'nav.games', label: 'Games', group: 'Navigation', default: 'Ctrl+Shift+G', allowInInput: true },
+  { id: 'nav.movies', label: 'Movies', group: 'Navigation', default: 'Ctrl+Shift+F', allowInInput: true },
   { id: 'nav.media', label: 'Media', group: 'Navigation', default: 'Ctrl+Shift+M', allowInInput: true },
   { id: 'nav.downloads', label: 'Downloads', group: 'Navigation', default: 'Ctrl+J', allowInInput: true },
   { id: 'nav.history', label: 'History', group: 'Navigation', default: 'Ctrl+H', allowInInput: true },

@@ -8,10 +8,12 @@ import type {
   AppInfo, Album, Artist, Bookmark, Collection, Download, ExtensionInfo, HistoryEntry, IndexProgress, IndexRoot,
   LibraryItem, LibraryPage, LibraryStats, Pin, PlaybackState, Playlist, SearchResponse, Settings, SitePermission,
   Track, Workspace, WindowTabsState, FindResult, PermissionPrompt, ToastMessage, Surface, UpdateStatus, GameState, SearchResult,
+  Movie, MoviePlayback, MovieProgress,
 } from './types';
 
 const url = () => v.string({ max: 32768 });
 const text = (max = 512) => v.string({ max });
+const movieId = () => v.string({ max: 20, pattern: /^Q\d+$/ });
 const path = () => v.string({ min: 1, max: 4096 });
 const rect = v.object({ x: v.number(), y: v.number(), width: v.number({ min: 0 }), height: v.number({ min: 0 }) });
 const itemKinds = v.enum(['app', 'game', 'file', 'folder', 'shortcut', 'web'] as const);
@@ -128,6 +130,13 @@ export const requests = {
   'adblock:status': v.void(),
   'drm:status': v.void(),
   'games:playtime': v.void(),
+  'movies:catalog': v.void(),
+  'movies:state': v.void(),
+  'movies:playback': v.object({ movieId: movieId() }),
+  'movies:subtitle': v.object({ movieId: movieId(), source: v.string({ max: 120, pattern: /^[A-Za-z0-9._-]+$/ }), name: v.string({ max: 300 }) }),
+  'movies:setProgress': v.object({ movieId: movieId(), part: v.number({ min: 0, max: 50, int: true }), position: v.number({ min: 0, max: 86_400 }), total: v.number({ min: 0, max: 86_400 }), elapsed: v.number({ min: 0, max: 86_400 }) }),
+  'movies:setListed': v.object({ movieId: movieId(), listed: v.boolean() }),
+  'movies:forget': v.object({ movieId: v.optional(movieId()) }),
   'search:pages': v.object({ text: text(512) }),
   'smart:status': v.void(),
   'smart:forget': v.void(),
@@ -266,6 +275,13 @@ export interface Responses {
   'search:pages': SearchResult[];
   'smart:status': { state: 'off' | 'downloading' | 'ready' | 'error'; progress: number; error: string | null; pages: number; embedded: number; modelBytes: number };
   'smart:forget': void;
+  'movies:catalog': { films: Movie[]; generated: string; cutoffYear: number };
+  'movies:state': { progress: Record<string, MovieProgress>; list: string[] };
+  'movies:playback': MoviePlayback;
+  'movies:subtitle': string;
+  'movies:setProgress': void;
+  'movies:setListed': void;
+  'movies:forget': void;
   'games:playtime': { items: Record<number, { totalMinutes: number; weekMinutes: number; lastPlayed: number | null; sessions: number; runningSince: number | null }>; weekMinutes: number };
   'drm:status': { supported: boolean; state: 'off' | 'installing' | 'ready' | 'error'; version: string | null; error: string | null };
   'adblock:refresh': AdblockStatus;
@@ -400,6 +416,7 @@ export interface Events {
   'drm:changed': void;
   'smart:changed': void;
   'games:playtime': void;
+  'movies:changed': void;
   'shortcut': { action: string };
   'toast': ToastMessage;
   'surface': { surface: Surface };
@@ -414,7 +431,7 @@ export type EventName = keyof Events;
 
 export const eventNames: EventName[] = [
   'tabs:state', 'settings:changed', 'workspaces:changed', 'pins:changed', 'bookmarks:changed', 'history:changed',
-  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed', 'drm:changed', 'smart:changed', 'games:playtime',
+  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed', 'drm:changed', 'smart:changed', 'games:playtime', 'movies:changed',
   'shortcut', 'toast', 'surface', 'media:control', 'window:fullscreen', 'window:maximized',
   'updates:status', 'music:savedChanged', 'games:activity',
 ];

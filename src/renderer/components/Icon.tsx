@@ -12,12 +12,12 @@ import {
   Sparkles, Compass, Terminal, Box, Tag, Users, CirclePlay, Clapperboard, Newspaper, ShoppingBag, Plane, Dumbbell, Leaf, Flame, Brush, Radio, Tv, Trophy,
   Swords, Telescope, Atom, Calculator, NotebookPen, PenTool, Film, Link, Eye, EyeOff, Loader, CircleX, CircleCheck, Hourglass, Archive, Inbox, FolderSearch,
   ListPlus, GripVertical, ZoomIn, ZoomOut, Maximize2, BookMarked, Filter, Square, type LucideIcon,
-  WifiOff, Cloud, KeyRound, Wand2, Upload,
+  WifiOff, Cloud, KeyRound, Wand2, Upload, Captions, Maximize, Minimize,
 } from 'lucide-react';
 import { memo } from 'react';
 
 export const ICONS: Record<string, LucideIcon> = {
-  'wifi-off': WifiOff, cloud: Cloud, 'key-round': KeyRound, 'wand-2': Wand2, upload: Upload,
+  'wifi-off': WifiOff, cloud: Cloud, 'key-round': KeyRound, 'wand-2': Wand2, upload: Upload, captions: Captions, maximize: Maximize, minimize: Minimize,
   house: House, globe: Globe, library: Library, 'gamepad-2': Gamepad2, music: Music, layers: Layers, download: Download, history: History, bookmark: Bookmark,
   settings: Settings, 'settings-2': Settings2, plus: Plus, x: X, 'arrow-left': ArrowLeft, 'arrow-right': ArrowRight, 'rotate-cw': RotateCw, 'rotate-ccw': RotateCcw,
   search: Search, star: Star, lock: Lock, 'lock-open': LockOpen, 'shield-alert': ShieldAlert, 'shield-check': ShieldCheck, info: Info, 'ellipsis-vertical': EllipsisVertical,

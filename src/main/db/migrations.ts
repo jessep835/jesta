@@ -278,4 +278,23 @@ END;
 CREATE TABLE page_vectors (url TEXT NOT NULL, chunk INTEGER NOT NULL, vec BLOB NOT NULL, PRIMARY KEY (url, chunk));
 `,
   },
+  {
+    version: 6,
+    name: 'movies',
+    sql: `
+-- Where you stopped in each film (the catalog itself ships with the app).
+CREATE TABLE movie_progress (
+  movie_id TEXT PRIMARY KEY,
+  part INTEGER NOT NULL DEFAULT 0,
+  position REAL NOT NULL DEFAULT 0,
+  total REAL NOT NULL DEFAULT 0,
+  finished INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE movie_list (
+  movie_id TEXT PRIMARY KEY,
+  added_at INTEGER NOT NULL
+);
+`,
+  },
 ];

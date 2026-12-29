@@ -8,7 +8,7 @@ import './results.css';
 
 export const CATEGORY_LABEL: Record<ResultCategory, string> = {
   top: 'Top result', action: 'Actions', page: 'Pages you’ve read', app: 'Applications', game: 'Games', file: 'Files', folder: 'Folders', web: 'Web', bookmark: 'Bookmarks', history: 'History',
-  media: 'Music', workspace: 'Workspaces', command: 'Commands', setting: 'Settings', tab: 'Open tabs',
+  media: 'Music', movie: 'Movies', workspace: 'Workspaces', command: 'Commands', setting: 'Settings', tab: 'Open tabs',
 };
 
 export type Scope = 'all' | 'apps' | 'games' | 'files' | 'web' | 'media';

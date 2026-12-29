@@ -13,6 +13,7 @@ import type { ReaderDoc } from '@shared/ipc';
 const Home = lazy(() => import('../views/Home'));
 const Library = lazy(() => import('../views/Library'));
 const Games = lazy(() => import('../views/Games'));
+const Movies = lazy(() => import('../views/Movies'));
 const Media = lazy(() => import('../views/Media'));
 const Workspaces = lazy(() => import('../views/Workspaces'));
 const Downloads = lazy(() => import('../views/Downloads'));
@@ -21,7 +22,7 @@ const Bookmarks = lazy(() => import('../views/Bookmarks'));
 const SettingsView = lazy(() => import('../views/Settings'));
 
 const VIEWS: Partial<Record<Surface, React.LazyExoticComponent<React.ComponentType<{ asNewTab?: boolean }>>>> = {
-  home: Home, library: Library, games: Games, media: Media, workspaces: Workspaces, downloads: Downloads, history: History, bookmarks: Bookmarks, settings: SettingsView,
+  home: Home, library: Library, games: Games, movies: Movies, media: Media, workspaces: Workspaces, downloads: Downloads, history: History, bookmarks: Bookmarks, settings: SettingsView,
 };
 
 export function ContentSurface() {

@@ -15,6 +15,7 @@ const NAV: Record<Surface, { label: string; icon: string; action: string }> = {
   browser: { label: 'Browser', icon: 'globe', action: '' },
   library: { label: 'Library', icon: 'library', action: 'nav.library' },
   games: { label: 'Games', icon: 'gamepad-2', action: 'nav.games' },
+  movies: { label: 'Movies', icon: 'clapperboard', action: 'nav.movies' },
   media: { label: 'Media', icon: 'music', action: 'nav.media' },
   workspaces: { label: 'Workspaces', icon: 'layers', action: 'nav.workspaces' },
   downloads: { label: 'Downloads', icon: 'download', action: 'nav.downloads' },

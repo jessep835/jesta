@@ -3,6 +3,8 @@
 // check on start-up and every few hours, download in the background and install when
 // the user restarts (or on the next quit). Unpacked/dev builds report "unsupported".
 import { app, dialog } from 'electron';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { autoUpdater } from 'electron-updater';
 import type { UpdateStatus } from '@shared/types';
 import type { AppContext } from './context';
@@ -13,7 +15,7 @@ const FIRST_CHECK_DELAY_MS = 15_000;
 
 export function setupUpdater(ctx: AppContext, router: IpcRouter): { onSettingChanged: () => void } {
   // Only an NSIS-installed copy can update itself (it has app-update.yml next to it).
-  const supported = app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR;
+  const supported = app.isPackaged && process.platform === 'win32' && existsSync(join(process.resourcesPath, 'app-update.yml'));
   let status: UpdateStatus = { state: supported ? 'idle' : 'unsupported' };
   let timer: ReturnType<typeof setInterval> | null = null;
   let prompted = false;

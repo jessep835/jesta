@@ -5,12 +5,13 @@ import { invoke } from '../lib/api';
 import { useLayer, Button, Kbd, Segmented, Switch } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { BrandMark } from '../components/Brand';
+import { ImportPanel } from '../components/ImportPanel';
 import { ACCENTS } from '@shared/defaults';
 import './firstrun.css';
 
 interface Suggest { path: string; label: string; kind: 'files' | 'media'; on: boolean }
 
-const STEPS = ['Welcome', 'Look', 'Library', 'Keys'] as const;
+const STEPS = ['Welcome', 'Look', 'Import', 'Library', 'Keys'] as const;
 
 export function FirstRun() {
   const [step, setStep] = useState(0);
@@ -104,6 +105,14 @@ export function FirstRun() {
 
         {step === 2 && (
           <div className="fr-body">
+            <h2>Bring your stuff with you</h2>
+            <p className="fr-sub">Import bookmarks and history from the browsers on this PC. You can do this later in Settings → Browser.</p>
+            <ImportPanel compact />
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="fr-body">
             <h2>What should JESTA index?</h2>
             <p className="fr-sub">Installed apps and Steam games are found automatically. Files are only indexed in folders you choose here or later in Settings → Library.</p>
             <div className="fr-folders">
@@ -128,7 +137,7 @@ export function FirstRun() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className="fr-body">
             <h2>A few keys worth knowing</h2>
             <p className="fr-sub">Every shortcut can be changed in Settings → Keyboard shortcuts.</p>

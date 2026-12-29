@@ -146,6 +146,7 @@ export class TabManager {
       zoom: t.zoom,
       security: securityOf(t.url),
       discarded: !t.view,
+      blocked: wc && !wc.isDestroyed() ? this.ctx.adblock.stats.perTab.get(wc.id) ?? 0 : 0,
       private: this.isPrivate,
       error: t.error,
       crashed: t.crashed,
@@ -835,8 +836,16 @@ export class TabManager {
     wc.downloadURL(url);
   }
 
+  /** The blocker counted another blocked request in one of this window's tabs. */
+  noteBlocked(webContentsId: number): boolean {
+    if (!this.tabs.some((t) => t.view && !t.view.webContents.isDestroyed() && t.view.webContents.id === webContentsId)) return false;
+    this.emitState();
+    return true;
+  }
+
   private onNavigated(t: Tab, wc: WebContents, url: string, full: boolean): void {
     if (t.view?.webContents !== wc) return;
+    if (full) this.ctx.adblock.resetTab(wc.id);
     const prevOrigin = originOf(t.url);
     t.url = url;
     t.error = null;

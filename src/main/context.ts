@@ -2,6 +2,8 @@
 
 import type { StreamingService } from './services/streaming';
 import type { GameActivity } from './services/game-activity';
+import type { AdBlocker } from './services/adblock';
+import type { PasswordStore } from './services/passwords';
 import type { Session } from 'electron';
 import type { Database } from './db/database';
 import type { SettingsStore } from './services/settings';
@@ -21,11 +23,13 @@ export interface AppContext {
   workspaces: WorkspaceStore;
   pins: PinStore;
   bookmarks: BookmarkStore;
+  passwords: PasswordStore;
   history: HistoryStore;
   library: LibraryStore;
   media: MediaStore;
   streaming: StreamingService;
   games: GameActivity;
+  adblock: AdBlocker;
   /** HTTPS-only mode: hosts upgraded this session, and hosts the user chose to load over HTTP. */
   https: { upgraded: Set<string>; allowed: Set<string> };
   search: SearchService;

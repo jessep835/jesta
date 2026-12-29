@@ -1,5 +1,11 @@
 // Bundles the Electron main process, preload script and worker threads with esbuild.
 import { build, context } from 'esbuild';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+// The ad blocker's frame preload (cosmetic filtering) ships as-is next to JESTA's own preload.
+mkdirSync('dist/preload', { recursive: true });
+copyFileSync(createRequire(import.meta.url).resolve('@ghostery/adblocker-electron-preload'), 'dist/preload/adblock.cjs');
 
 const watch = process.argv.includes('--watch');
 const common = {
@@ -20,6 +26,8 @@ const configs = [
   { ...common, entryPoints: { index: 'src/main/index.ts' }, outdir: 'dist/main' },
   { ...common, entryPoints: { 'indexer-worker': 'src/main/workers/indexer-worker.ts' }, outdir: 'dist/main' },
   { ...common, entryPoints: { preload: 'src/preload/index.ts' }, outdir: 'dist/preload' },
+  // Runs in web pages' isolated world (sandboxed): only `electron` may be required.
+  { ...common, entryPoints: { web: 'src/preload/web.ts' }, outdir: 'dist/preload', sourcemap: false },
 ];
 
 if (watch) {

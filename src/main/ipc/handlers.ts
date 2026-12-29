@@ -2,19 +2,22 @@
 
 import { app, clipboard, dialog, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, extname } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import type { Track } from '../../shared/types';
 import type { AppContext } from '../context';
 import type { IpcRouter } from './router';
 import type { JestaWindow } from '../window';
 import type { DownloadManager } from '../browser/downloads';
 import type { PermissionManager } from '../browser/permissions';
+import type { PasswordBridge } from '../browser/password-bridge';
 import { NEW_TAB_URL } from '../browser/tabs';
 import { launchItem, revealItem } from '../launcher';
 import { discoverApps, discoverGames, steamStatus } from '../discovery';
 import { newId } from '../services/ids';
 import { originOf } from '../../shared/omnibox';
 import { fetchSuggestions, searchUrlFor } from '../services/web-search';
+import { siteOf } from '../services/adblock';
+import { detectSources, readSource } from '../services/browser-import';
 import { categoryForExt } from '../../shared/defaults';
 import { v } from '../../shared/validate';
 import type { ResultAction, SettingKey, Settings } from '../../shared/types';
@@ -28,6 +31,7 @@ export interface HandlerDeps {
   downloads: DownloadManager;
   permissions: PermissionManager;
   onSettingsChanged: (key: string) => void;
+  passwordBridge: PasswordBridge;
 }
 
 const actionSchema = v.union(
@@ -129,7 +133,27 @@ export function registerHandlers(d: HandlerDeps): void {
     const origin = originOf(tab.url);
     const session = w.isPrivate ? ctx.privateSession : ctx.webSession;
     const cookies = await session.cookies.get({ url: origin }).catch(() => []);
-    return { origin, security: tab.security, certificate: null, permissions: d.permissions.forOrigin(origin), cookies: cookies.length, zoom: tab.zoom };
+    const site = siteOf(tab.url);
+    return { origin, security: tab.security, certificate: null, permissions: d.permissions.forOrigin(origin), cookies: cookies.length, zoom: tab.zoom, blocked: tab.blocked, adblockOn: ctx.adblock.enabled(), adblockAllowed: ctx.adblock.allowedOn(site), site };
+  });
+  router.handle('adblock:setAllowed', (r, { sender }) => {
+    const site = r.site.toLowerCase().replace(/^www\./, '');
+    if (!/^[a-z0-9.-]+$/.test(site)) throw new Error('Invalid site');
+    const list = ctx.settings.get('privacy.adblockAllowlist').filter((x) => x !== site);
+    ctx.settings.set('privacy.adblockAllowlist', r.allowed ? [...list, site].slice(-500) : list);
+    d.onSettingsChanged('privacy.adblockAllowlist');
+    const w = win(sender);
+    const active = w.tabs.activeTab();
+    if (active && siteOf(active.url) === site) w.tabs.command(active.id, 'reload');
+  });
+  const adblockStatus = () => {
+    const f = join(app.getPath('userData'), 'adblock-engine.bin');
+    return { enabled: ctx.adblock.enabled(), ready: ctx.adblock.ready, totalBlocked: ctx.adblock.stats.total, listsUpdated: existsSync(f) ? statSync(f).mtimeMs : null };
+  };
+  router.handle('adblock:status', () => adblockStatus());
+  router.handle('adblock:refresh', async () => {
+    if (!(await ctx.adblock.refresh())) throw new Error('Couldn’t download the filter lists. Check your internet connection.');
+    return adblockStatus();
   });
 
   // ── groups ──────────────────────────────────────────────────────────
@@ -241,6 +265,55 @@ export function registerHandlers(d: HandlerDeps): void {
     bmChanged();
     toast('success', 'Bookmarked', tab.title);
     return true;
+  });
+  const pwChanged = () => ctx.broadcast('passwords:changed', undefined);
+  router.handle('passwords:status', () => ({ available: ctx.passwords.available(), count: ctx.passwords.list().length }));
+  router.handle('passwords:list', () => ctx.passwords.list());
+  router.handle('passwords:reveal', (r) => {
+    const p = ctx.passwords.reveal(r.id);
+    if (p === null) throw new Error('That password no longer exists.');
+    return p;
+  });
+  router.handle('passwords:update', (r) => {
+    ctx.passwords.update(r.id, r);
+    pwChanged();
+  });
+  router.handle('passwords:remove', (r) => {
+    ctx.passwords.remove(r.id);
+    pwChanged();
+  });
+  router.handle('passwords:respond', (r) => {
+    const res = d.passwordBridge.respond(r.tabId, r.action);
+    if (res) pwChanged();
+  });
+  router.handle('passwords:never', () => ctx.passwords.neverList());
+  router.handle('passwords:allowSaving', (r) => {
+    ctx.passwords.setNever(r.origin, false);
+    pwChanged();
+  });
+  router.handle('passwords:importCsv', async (_r, { sender }) => {
+    const res = await dialog.showOpenDialog(win(sender).win, { title: 'Import passwords (CSV)', filters: [{ name: 'Passwords CSV', extensions: ['csv'] }], properties: ['openFile'] });
+    if (res.canceled || !res.filePaths[0]) return null;
+    const out = ctx.passwords.importCsv(readFileSync(res.filePaths[0], 'utf8'));
+    pwChanged();
+    return out;
+  });
+  router.handle('import:sources', () => detectSources().map(({ id, browserName, profileName, bookmarks, history }) => ({ id, browserName, profileName, bookmarks, history })));
+  router.handle('import:run', (r) => {
+    const src = detectSources().find((s) => s.id === r.sourceId);
+    if (!src) throw new Error('That browser profile is no longer on this PC.');
+    let data;
+    try {
+      data = readSource(src, r);
+    } catch (e) {
+      throw new Error(`Couldn’t read ${src.browserName}’s data (${(e as Error).message}). Try closing ${src.browserName} and importing again.`);
+    }
+    const label = `Imported from ${src.browserName}${src.profileName && src.profileName !== 'Default profile' ? ` (${src.profileName})` : ''}`;
+    const bookmarks = data.bookmarks.length ? ctx.bookmarks.importTree(label, data.bookmarks) : 0;
+    const history = data.history.length ? ctx.history.importVisits(data.history) : 0;
+    if (bookmarks) ctx.broadcast('bookmarks:changed', undefined);
+    if (history) ctx.broadcast('history:changed', undefined);
+    return { bookmarks, history };
   });
   router.handle('bookmarks:import', async (_r, { sender }) => {
     const res = await dialog.showOpenDialog(win(sender).win, { title: 'Import bookmarks', properties: ['openFile'], filters: [{ name: 'Bookmark files', extensions: ['html', 'htm'] }] });

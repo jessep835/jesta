@@ -32,6 +32,7 @@ export function App() {
       on('surface', ({ surface }) => useApp.getState().setSurface(surface)),
       on('find:result', (findResult) => useApp.setState({ findResult })),
       on('permission:prompt', (permission) => useApp.setState({ permission })),
+      on('passwords:offer', (passwordOffer) => useApp.setState({ passwordOffer })),
       on('window:fullscreen', ({ fullscreen }) => useApp.setState({ fullscreen })),
       on('media:control', ({ action }) => {
         const p = usePlayer.getState();

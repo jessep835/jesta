@@ -5,7 +5,7 @@ import { invoke, on } from '../lib/api';
 import { runAction } from '../lib/actions';
 import { executeResult } from '../lib/execute';
 import { Icon } from '../components/Icon';
-import { Button, IconButton, Popover, useLayer } from '../components/ui';
+import { Button, IconButton, Popover, Switch, useLayer } from '../components/ui';
 import { useSearch, ResultRow } from './Results';
 import { displayUrl } from '@shared/omnibox';
 import { parseResultsUrl } from '@shared/jesta-search';
@@ -243,7 +243,10 @@ function SiteButton() {
   const icon = sec === 'secure' ? 'lock' : sec === 'insecure' ? 'shield-alert' : sec === 'local' ? 'hard-drive' : 'info';
   return (
     <>
-      <IconButton ref={btn} icon={icon} size="sm" label={sec === 'secure' ? 'Connection is secure' : sec === 'insecure' ? 'Not secure' : 'Site information'} className={`omnibox-security is-${sec}`} onClick={() => setOpen((o) => !o)} />
+      <span className="site-btn">
+        <IconButton ref={btn} icon={icon} size="sm" label={`${sec === 'secure' ? 'Connection is secure' : sec === 'insecure' ? 'Not secure' : 'Site information'}${tab.blocked ? ` · ${tab.blocked} ads and trackers blocked` : ''}`} className={`omnibox-security is-${sec}`} onClick={() => setOpen((o) => !o)} />
+        {tab.blocked > 0 && <span className="site-blocked tnum" aria-hidden>{tab.blocked > 99 ? '99+' : tab.blocked}</span>}
+      </span>
       <Popover anchor={btn.current} open={open} onClose={() => setOpen(false)} width={320}>
         <div className="siteinfo">
           <div className="siteinfo-head">
@@ -258,6 +261,18 @@ function SiteButton() {
           {info && (
             <>
               <div className="siteinfo-sep" />
+              <div className="siteinfo-row">
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="shield-check" size={14} /> Block ads and trackers</span>
+                <Switch
+                  checked={info.adblockOn && !info.adblockAllowed}
+                  disabled={!info.adblockOn}
+                  label={`Block ads and trackers on ${info.site}`}
+                  onChange={(on) => invoke('adblock:setAllowed', { site: info.site, allowed: !on }).then(() => invoke('tabs:siteInfo', {}).then(setInfo))}
+                />
+              </div>
+              <div className="siteinfo-note muted">
+                {!info.adblockOn ? 'Ad blocking is off in Settings → Privacy.' : info.adblockAllowed ? `Ads are allowed on ${info.site}.` : `${tab.blocked} blocked on this page`}
+              </div>
               <div className="siteinfo-row">
                 <span>Cookies</span>
                 <span className="muted tnum">{info.cookies} in use</span>

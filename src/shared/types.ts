@@ -71,6 +71,10 @@ export interface Settings {
   'downloads.askWhere': boolean;
   'privacy.clearOnExit': boolean;
   'privacy.saveHistory': boolean;
+  'privacy.blockAds': boolean;
+  'passwords.offerSave': boolean;
+  'passwords.autofill': boolean;
+  'privacy.adblockAllowlist': string[];
   'performance.discardAfterMinutes': number;
   'performance.indexerThrottle': boolean;
   'home.sections': { pinned: boolean; continue: boolean; workspaces: boolean; games: boolean };
@@ -105,6 +109,8 @@ export interface TabState {
   security: SecurityState;
   /** True when the tab has no live WebContents (restored lazily). */
   discarded: boolean;
+  /** Ads and trackers blocked on the current page. */
+  blocked: number;
   private: boolean;
   /** httpFallback: the plain-HTTP address, when HTTPS-only mode upgraded this page and it failed. */
   error: { code: number; description: string; url: string; httpFallback?: string } | null;

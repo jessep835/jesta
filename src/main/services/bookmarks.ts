@@ -86,6 +86,30 @@ export class BookmarkStore {
   }
 
   /** Import a Netscape bookmark file (the format exported by Chrome, Edge, Firefox). Returns count imported. */
+  /** Import a tree of folders/bookmarks under one new folder. Skips URLs already bookmarked. */
+  importTree(folderTitle: string, nodes: { title: string; url?: string; children?: unknown[]; addedAt?: number }[]): number {
+    type N = { title: string; url?: string; children?: N[]; addedAt?: number };
+    let added = 0;
+    this.db.tx(() => {
+      const root = this.add({ kind: 'folder', title: folderTitle });
+      const walk = (list: N[], parentId: string) => {
+        for (const n of list) {
+          if (n.url) {
+            if (this.findByUrl(n.url)) continue;
+            this.add({ title: n.title, url: n.url, parentId, createdAt: n.addedAt || undefined });
+            added++;
+          } else if (n.children?.length) {
+            const f = this.add({ kind: 'folder', title: n.title, parentId });
+            walk(n.children, f.id);
+          }
+        }
+      };
+      walk(nodes as N[], root.id);
+      if (!added) this.remove(root.id);
+    });
+    return added;
+  }
+
   importNetscape(html: string): number {
     const parsed = parseNetscapeBookmarks(html);
     let count = 0;

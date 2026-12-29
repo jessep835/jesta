@@ -20,6 +20,20 @@ export class HistoryStore {
     this.db.run('INSERT INTO history(url, title, favicon, visited_at) VALUES (?,?,?,?)', url, title, favicon, at);
   }
 
+  /** Bulk-add visits from another browser, skipping ones already recorded at the same time. Returns rows added. */
+  importVisits(rows: { url: string; title: string; visitedAt: number }[]): number {
+    let added = 0;
+    this.db.tx(() => {
+      for (const r of rows) {
+        if (!/^(https?|file):/i.test(r.url)) continue;
+        if (this.db.get('SELECT 1 AS x FROM history WHERE url = ? AND visited_at = ?', r.url, r.visitedAt)) continue;
+        this.db.run('INSERT INTO history(url, title, favicon, visited_at) VALUES (?,?,NULL,?)', r.url, r.title, r.visitedAt);
+        added++;
+      }
+    });
+    return added;
+  }
+
   updateTitle(url: string, title: string): void {
     this.db.run('UPDATE history SET title = ? WHERE id = (SELECT id FROM history WHERE url = ? ORDER BY id DESC LIMIT 1)', title, url);
   }

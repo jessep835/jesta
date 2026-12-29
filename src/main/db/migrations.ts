@@ -216,4 +216,29 @@ CREATE TABLE saved_streams (
 );
 `,
   },
+  {
+    version: 3,
+    name: 'saved passwords and play sessions',
+    sql: `
+CREATE TABLE logins (
+  id TEXT PRIMARY KEY,
+  origin TEXT NOT NULL,
+  username TEXT NOT NULL,
+  secret BLOB NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  last_used INTEGER,
+  UNIQUE (origin, username)
+);
+CREATE TABLE login_never (origin TEXT PRIMARY KEY);
+
+CREATE TABLE play_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER NOT NULL
+);
+CREATE INDEX play_sessions_item ON play_sessions(item_id, started_at DESC);
+`,
+  },
 ];

@@ -31,6 +31,7 @@ export function ContentSurface() {
   const reader = useApp((s) => (tab ? s.reader[tab.id] : undefined));
   const findOpen = useApp((s) => s.findOpen);
   const permission = useApp((s) => s.permission);
+  const passwordOffer = useApp((s) => s.passwordOffer);
   const searchEngine = useApp((s) => s.settings['browser.searchEngine']);
   const onResults = surface === 'browser' && !!tab && searchEngine === 'jesta' && !!parseResultsUrl(tab.url);
   const viewport = useRef<HTMLDivElement>(null);
@@ -110,6 +111,7 @@ export function ContentSurface() {
     <main className="content">
       <div className="sheet">
         {surface === 'browser' && permission && <PermissionBar />}
+        {surface === 'browser' && passwordOffer && passwordOffer.tabId === tab?.id && <PasswordBar />}
         {surface === 'browser' && findOpen && webTab && <FindBar />}
         {surface === 'browser' && webTab && searchEngine === 'jesta' && parseResultsUrl(tab!.url) && <SearchBar tab={tab!} />}
         <div className="viewport" ref={viewport}>
@@ -164,6 +166,32 @@ function FindBar() {
       <IconButton icon="chevron-up" label="Previous match" size="sm" shortcut="Shift+Enter" disabled={!text} onClick={() => invoke('tabs:find', { text, forward: false, findNext: true })} />
       <IconButton icon="chevron-down" label="Next match" size="sm" shortcut="Enter" disabled={!text} onClick={() => invoke('tabs:find', { text, forward: true, findNext: true })} />
       <IconButton icon="x" label="Close find bar" size="sm" shortcut="Esc" onClick={close} />
+    </div>
+  );
+}
+
+function PasswordBar() {
+  const p = useApp((s) => s.passwordOffer)!;
+  const respond = (action: 'save' | 'never' | 'dismiss') => {
+    invoke('passwords:respond', { tabId: p.tabId, action }).catch(() => undefined);
+    useApp.setState({ passwordOffer: null });
+    if (action === 'save') useApp.getState().toast({ kind: 'success', title: p.update ? 'Password updated' : 'Password saved', body: 'Encrypted on this PC. Manage it in Settings → Passwords.' });
+  };
+  let host = p.origin;
+  try {
+    host = new URL(p.origin).host;
+  } catch {
+    /* keep */
+  }
+  return (
+    <div className="strip" role="alertdialog" aria-label="Save password">
+      <Icon name="key-round" size={16} style={{ color: 'var(--accent-text)' }} />
+      <span className="strip-text">
+        {p.update ? 'Update the saved password' : 'Save your password'} for <strong>{p.username || 'this account'}</strong> on <strong>{host}</strong>?
+      </span>
+      {!p.update && <Button size="sm" variant="ghost" onClick={() => respond('never')}>Never for this site</Button>}
+      <Button size="sm" variant="ghost" onClick={() => respond('dismiss')}>Not now</Button>
+      <Button size="sm" variant="primary" onClick={() => respond('save')}>{p.update ? 'Update' : 'Save'}</Button>
     </div>
   );
 }

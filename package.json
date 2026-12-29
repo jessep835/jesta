@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src tests",
     "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
     "package": "npm run build && electron-builder --win --dir",
     "dist": "npm run build && electron-builder --win",
     "icon": "electron scripts/make-icon.cjs",
@@ -22,11 +23,14 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
+    "@ghostery/adblocker": "2.20.3",
+    "@ghostery/adblocker-electron-preload": "2.20.3",
     "electron-updater": "^6.8.11",
     "lucide-react": "1.96.0",
     "music-metadata": "13.10.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tldts-experimental": "7.6.10",
     "zustand": "5.1.1"
   },
   "devDependencies": {

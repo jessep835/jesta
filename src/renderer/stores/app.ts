@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { invoke, isPrivateWindow } from '../lib/api';
 import { DEFAULT_SETTINGS, ACCENTS } from '@shared/defaults';
 import type { Settings, SettingKey, Surface, TabState, ToastMessage, WindowTabsState, Workspace, PermissionPrompt, FindResult } from '@shared/types';
+import type { PasswordOffer } from '@shared/ipc';
 import type { ReaderDoc } from '@shared/ipc';
 
 export const NEW_TAB_URL = 'jesta://home';
@@ -30,6 +31,7 @@ export interface AppState {
   reader: Record<string, ReaderDoc>;
   toasts: ToastMessage[];
   permission: PermissionPrompt | null;
+  passwordOffer: PasswordOffer | null;
   confirmReq: ConfirmRequest | null;
   promptReq: PromptRequest | null;
   workspaceSwitcherOpen: boolean;
@@ -71,6 +73,7 @@ export const useApp = create<AppState>((set, get) => ({
   reader: {},
   toasts: [],
   permission: null,
+  passwordOffer: null,
   confirmReq: null,
   promptReq: null,
   workspaceSwitcherOpen: false,

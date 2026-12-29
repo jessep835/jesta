@@ -93,6 +93,17 @@ export const requests = {
   'bookmarks:remove': v.object({ bookmarkId: id() }),
   'bookmarks:toggleCurrent': v.object({ tabId: v.optional(id()) }),
   'bookmarks:import': v.void(),
+  'import:sources': v.void(),
+  'passwords:status': v.void(),
+  'passwords:list': v.void(),
+  'passwords:reveal': v.object({ id: v.string({ min: 1, max: 64 }) }),
+  'passwords:update': v.object({ id: v.string({ min: 1, max: 64 }), username: v.optional(v.string({ max: 300 })), password: v.optional(v.string({ min: 1, max: 1000 })) }),
+  'passwords:remove': v.object({ id: v.string({ min: 1, max: 64 }) }),
+  'passwords:respond': v.object({ tabId: v.string({ min: 1, max: 64 }), action: v.enum(['save', 'never', 'dismiss'] as const) }),
+  'passwords:importCsv': v.void(),
+  'passwords:never': v.void(),
+  'passwords:allowSaving': v.object({ origin: v.string({ min: 1, max: 300 }) }),
+  'import:run': v.object({ sourceId: v.string({ min: 1, max: 300 }), bookmarks: v.boolean(), history: v.boolean() }),
   'bookmarks:export': v.void(),
 
   // history
@@ -112,6 +123,9 @@ export const requests = {
   'search:recent': v.void(),
   'search:suggest': v.object({ text: text(512) }),
   'search:webSuggest': v.object({ text: text(512) }),
+  'adblock:setAllowed': v.object({ site: v.string({ min: 1, max: 253 }), allowed: v.boolean() }),
+  'adblock:status': v.void(),
+  'adblock:refresh': v.void(),
   'tabs:allowHttp': v.object({ tabId: v.string({ max: 64 }) }),
 
   // library
@@ -193,7 +207,11 @@ export const requests = {
 export type Channel = keyof typeof requests;
 export type Req<C extends Channel> = Infer<(typeof requests)[C]>;
 
-export interface SiteInfo { origin: string; security: string; certificate: string | null; permissions: SitePermission[]; cookies: number; zoom: number }
+export interface SiteInfo { origin: string; security: string; certificate: string | null; permissions: SitePermission[]; cookies: number; zoom: number; blocked: number; adblockOn: boolean; adblockAllowed: boolean; site: string }
+export interface PasswordOffer { tabId: string; origin: string; username: string; update: boolean }
+export interface SavedLoginInfo { id: string; origin: string; username: string; createdAt: number; updatedAt: number; lastUsed: number | null }
+export interface ImportSourceInfo { id: string; browserName: string; profileName: string; bookmarks: boolean; history: boolean }
+export interface AdblockStatus { enabled: boolean; ready: boolean; totalBlocked: number; listsUpdated: number | null }
 export interface ReaderDoc { title: string; byline: string; siteName: string; html: string; url: string }
 export interface SteamStatus { installed: boolean; path: string | null; libraries: string[]; gameCount: number; error: string | null }
 export interface SearchSuggestion { text: string; kind: 'history' | 'bookmark' | 'query' }
@@ -237,6 +255,9 @@ export interface Responses {
   'tabs:moveToGroup': void;
   'tabs:moveToWorkspace': void;
   'tabs:siteInfo': SiteInfo | null;
+  'adblock:setAllowed': void;
+  'adblock:status': AdblockStatus;
+  'adblock:refresh': AdblockStatus;
   'groups:create': string;
   'groups:update': void;
   'groups:ungroup': void;
@@ -260,6 +281,17 @@ export interface Responses {
   'bookmarks:remove': void;
   'bookmarks:toggleCurrent': boolean;
   'bookmarks:import': number;
+  'import:sources': ImportSourceInfo[];
+  'passwords:status': { available: boolean; count: number };
+  'passwords:list': SavedLoginInfo[];
+  'passwords:reveal': string;
+  'passwords:update': void;
+  'passwords:remove': void;
+  'passwords:respond': void;
+  'passwords:importCsv': { added: number; updated: number; skipped: number } | null;
+  'passwords:never': string[];
+  'passwords:allowSaving': void;
+  'import:run': { bookmarks: number; history: number };
   'bookmarks:export': string | null;
   'history:query': HistoryEntry[];
   'history:remove': void;
@@ -351,6 +383,8 @@ export interface Events {
   'media:changed': void;
   'find:result': FindResult;
   'permission:prompt': PermissionPrompt;
+  'passwords:offer': PasswordOffer;
+  'passwords:changed': void;
   'shortcut': { action: string };
   'toast': ToastMessage;
   'surface': { surface: Surface };
@@ -365,7 +399,7 @@ export type EventName = keyof Events;
 
 export const eventNames: EventName[] = [
   'tabs:state', 'settings:changed', 'workspaces:changed', 'pins:changed', 'bookmarks:changed', 'history:changed',
-  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt',
+  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed',
   'shortcut', 'toast', 'surface', 'media:control', 'window:fullscreen', 'window:maximized',
   'updates:status', 'music:savedChanged', 'games:activity',
 ];

@@ -14,6 +14,9 @@ import { MediaStore } from './services/media';
 import { StreamingService } from './services/streaming';
 import { GameActivity } from './services/game-activity';
 import { isLocalHost } from '../shared/omnibox';
+import { AdBlocker } from './services/adblock';
+import { PasswordStore } from './services/passwords';
+import { PasswordBridge } from './browser/password-bridge';
 import { SearchService } from './services/search';
 import { Indexer } from './services/indexer';
 import { IpcRouter } from './ipc/router';
@@ -64,6 +67,7 @@ async function main(): Promise<void> {
   const workspaces = new WorkspaceStore(db);
   const pins = new PinStore(db);
   const bookmarks = new BookmarkStore(db);
+  const passwords = new PasswordStore(db);
   const history = new HistoryStore(db);
   const library = new LibraryStore(db);
   const media = new MediaStore(db);
@@ -85,31 +89,47 @@ async function main(): Promise<void> {
   webSession.setSpellCheckerLanguages(['en-US']);
   webSession.setSpellCheckerEnabled(settings.get('browser.spellcheck'));
 
-  // HTTPS-only mode: upgrade page loads to HTTPS, except local addresses and hosts the user allowed.
+  // One request listener per session (Electron allows only one): HTTPS-only upgrades first,
+  // then ad and tracker blocking for everything that isn't the page itself.
   const https = { upgraded: new Set<string>(), allowed: new Set<string>() };
+  const adblock = new AdBlocker(settings, (wcId) => {
+    for (const w of windows) if (w.tabs.noteBlocked(wcId)) break;
+  });
+  const upgrade = (d: Electron.OnBeforeRequestListenerDetails): string | null => {
+    if (!settings.get('browser.httpsOnly') || d.resourceType !== 'mainFrame' || !d.url.startsWith('http:')) return null;
+    try {
+      const u = new URL(d.url);
+      if (isLocalHost(u.hostname) || https.allowed.has(u.hostname)) return null;
+      https.upgraded.add(u.hostname);
+      u.protocol = 'https:';
+      if (u.port === '80') u.port = '';
+      return u.toString();
+    } catch {
+      return null;
+    }
+  };
   for (const s of [webSession, privateSession]) {
-    s.webRequest.onBeforeRequest({ urls: ['http://*/*'] }, (d, cb) => {
-      if (!settings.get('browser.httpsOnly') || d.resourceType !== 'mainFrame') return cb({});
-      try {
-        const u = new URL(d.url);
-        if (isLocalHost(u.hostname) || https.allowed.has(u.hostname)) return cb({});
-        https.upgraded.add(u.hostname);
-        u.protocol = 'https:';
-        if (u.port === '80') u.port = '';
-        cb({ redirectURL: u.toString() });
-      } catch {
-        cb({});
-      }
+    s.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (d, cb) => {
+      const to = upgrade(d);
+      if (to) return cb({ redirectURL: to });
+      cb(adblock.check(d) ?? {});
+    });
+    s.webRequest.onHeadersReceived({ urls: ['<all_urls>'] }, (d, cb) => {
+      const headers = adblock.headers(d);
+      cb(headers ? { responseHeaders: headers } : {});
     });
   }
+  adblock.attachCosmetics([webSession, privateSession], join(__dirname, '..', 'preload', 'adblock.cjs'));
+  void adblock.load();
 
   const windows = new Set<JestaWindow>();
   let quitting = false;
   let shuttingDown = false;
   const ctx: AppContext = {
-    db, settings, workspaces, pins, bookmarks, history, library, media, streaming,
+    db, settings, workspaces, pins, bookmarks, passwords, history, library, media, streaming,
     games: new GameActivity((states) => ctx.broadcast('games:activity', states)),
     https,
+    adblock,
     search: null as unknown as SearchService,
     indexer: null as unknown as Indexer,
     paths, webSession, privateSession,
@@ -155,6 +175,16 @@ async function main(): Promise<void> {
   permissions.attach(webSession, true);
   permissions.attach(privateSession, false);
 
+  // Password help inside web pages: a frame preload in the web sessions only.
+  const passwordBridge = new PasswordBridge(ctx.passwords, settings, [webSession, privateSession], (wc) => router.isUi(wc), (wc) => {
+    const w = windowFor(wc);
+    if (!w) return null;
+    return { isPrivate: w.isPrivate, tabId: w.tabs.ownsWebContents(wc), send: (offer) => w.send('passwords:offer', offer) };
+  });
+  passwordBridge.attach();
+  const webPreload = join(__dirname, '..', 'preload', 'web.cjs');
+  for (const s of [webSession, privateSession]) s.registerPreloadScript({ type: 'frame', filePath: webPreload });
+
   const iconPath = join(ROOT, 'build', 'icon.png');
   const openWindow = (opts: { private: boolean; workspaceId?: string }): JestaWindow => {
     const primary = !opts.private && ![...windows].some((w) => !w.isPrivate);
@@ -185,7 +215,7 @@ async function main(): Promise<void> {
   // Declared before the handlers so settings changes can reschedule update checks.
   let updater: { onSettingChanged: () => void } | null = null;
   registerHandlers({
-    ctx, router, windows: () => [...windows], windowFor, openWindow, downloads, permissions,
+    ctx, router, windows: () => [...windows], windowFor, openWindow, downloads, permissions, passwordBridge,
     onSettingsChanged: (key) => {
       ctx.broadcast('settings:changed', settings.all());
       if (key === 'search.globalShortcut' || key === '*') registerGlobalShortcut();

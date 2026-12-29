@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp, accentHex } from '../stores/app';
+import { ImportPanel } from '../components/ImportPanel';
 import { invoke } from '../lib/api';
 import { useLive } from '../lib/hooks';
 import { Icon } from '../components/Icon';
@@ -22,6 +23,7 @@ const SECTIONS: { id: string; label: string; icon: string }[] = [
   { id: 'workspaces', label: 'Workspaces', icon: 'layers' },
   { id: 'downloads', label: 'Downloads', icon: 'download' },
   { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' },
+  { id: 'passwords', label: 'Passwords', icon: 'key-round' },
   { id: 'privacy', label: 'Privacy', icon: 'shield' },
   { id: 'performance', label: 'Performance', icon: 'gauge' },
   { id: 'advanced', label: 'Advanced', icon: 'wrench' },
@@ -93,6 +95,7 @@ export default function SettingsView() {
           {current.id === 'workspaces' && <WorkspacesSection />}
           {current.id === 'downloads' && <DownloadsSection />}
           {current.id === 'shortcuts' && <Shortcuts />}
+          {current.id === 'passwords' && <Passwords />}
           {current.id === 'privacy' && <Privacy />}
           {current.id === 'performance' && <Performance />}
           {current.id === 'advanced' && <Advanced />}
@@ -200,6 +203,11 @@ function Browser() {
               setHomepage(!v ? 'jesta://home' : /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`);
             }}>Save</Button>
           </div>
+        </Row>
+      </Group>
+      <Group title="Import from another browser">
+        <Row title="Bookmarks and history" desc="Copies them from Chrome, Edge, Brave, Vivaldi, Opera or Firefox on this PC. Running it again only adds what’s new." stack>
+          <ImportPanel />
         </Row>
       </Group>
       <EnginesGroup />
@@ -619,6 +627,115 @@ function Shortcuts() {
 }
 
 // ── Privacy ───────────────────────────────────────────────────────────────
+function AdblockGroup() {
+  const { data: status, reload } = useLive(() => invoke('adblock:status'), ['settings:changed']);
+  const [allow, setAllow] = useSetting('privacy.adblockAllowlist');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Group title="Ads and trackers">
+      <BoolRow k="privacy.blockAds" title="Block ads and trackers" desc="Uses the same open filter lists as uBlock Origin and Ghostery (EasyList, EasyPrivacy and others). Pages load faster and fewer companies follow you around the web." />
+      <Row title="Filter lists" desc={!status ? 'Checking…' : !status.ready ? 'Downloading the filter lists…' : `Updated ${status.listsUpdated ? relativeTime(status.listsUpdated) : 'never'} · ${status.totalBlocked.toLocaleString()} blocked since JESTA started`}>
+        <Button icon="refresh-cw" loading={busy} onClick={async () => {
+          setBusy(true);
+          try {
+            await invoke('adblock:refresh');
+            reload();
+          } catch (e) {
+            useApp.getState().toast({ kind: 'error', title: 'Couldn’t update filter lists', body: (e as Error).message });
+          } finally {
+            setBusy(false);
+          }
+        }}>Update now</Button>
+      </Row>
+      <Row title="Sites where ads are allowed" desc="Turn blocking off for a site from the shield button in the address bar." stack>
+        {allow.length ? (
+          <div className="set-roots">
+            {allow.map((site) => (
+              <div key={site} className="set-root">
+                <Icon name="globe" size={16} />
+                <div className="set-root-text"><span className="ellipsis">{site}</span></div>
+                <IconButton icon="x" size="sm" label={`Block ads on ${site} again`} onClick={() => setAllow(allow.filter((x) => x !== site))} />
+              </div>
+            ))}
+          </div>
+        ) : <p className="set-empty">None. Ads and trackers are blocked everywhere.</p>}
+      </Row>
+    </Group>
+  );
+}
+
+function Passwords() {
+  const { data: status } = useLive(() => invoke('passwords:status'), ['passwords:changed']);
+  const { data: logins = [] } = useLive(() => invoke('passwords:list'), ['passwords:changed']);
+  const { data: never = [] } = useLive(() => invoke('passwords:never'), ['passwords:changed']);
+  const [q, setQ] = useState('');
+  const [shown, setShown] = useState<Record<string, string>>({});
+  const toast = useApp((s) => s.toast);
+  const host = (o: string) => o.replace(/^https?:\/\//, '');
+  const list = logins.filter((l) => !q || `${l.origin} ${l.username}`.toLowerCase().includes(q.toLowerCase()));
+  const copy = async (id: string) => {
+    const p = await invoke('passwords:reveal', { id });
+    await navigator.clipboard.writeText(p);
+    toast({ kind: 'success', title: 'Password copied' });
+  };
+  return (
+    <>
+      <Group title="Saving and filling">
+        <BoolRow k="passwords.offerSave" title="Offer to save passwords" desc="After you sign in, JESTA asks whether to keep the password. On sign-up forms it can suggest a strong one. Never in private windows." />
+        <BoolRow k="passwords.autofill" title="Fill in saved passwords" desc="Click a sign-in field to pick a saved account. Passwords are only given to the exact site they were saved on." />
+        {status && !status.available && <p className="set-empty">Windows encryption isn’t available on this account, so JESTA won’t store passwords.</p>}
+      </Group>
+      <Group title={`Saved passwords${logins.length ? ` (${logins.length})` : ''}`}>
+        <Row title="Import from another browser" desc="Chrome and Edge lock their saved passwords to themselves, so export them first: in Chrome open chrome://password-manager/settings (Edge: edge://wallet/passwords) and choose Export passwords. Then pick that CSV here, and delete the CSV afterwards — it isn’t encrypted.">
+          <Button icon="upload" onClick={async () => {
+            try {
+              const r = await invoke('passwords:importCsv');
+              if (r) toast({ kind: 'success', title: `Imported ${r.added} password${r.added === 1 ? '' : 's'}`, body: [r.updated && `${r.updated} updated`, r.skipped && `${r.skipped} skipped (already saved, or not an https site)`].filter(Boolean).join(' · ') || undefined });
+            } catch (e) {
+              toast({ kind: 'error', title: 'Couldn’t import passwords', body: (e as Error).message });
+            }
+          }}>Import CSV…</Button>
+        </Row>
+        {logins.length > 6 && <Row title="Search" stack><TextField icon="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sites and usernames" /></Row>}
+        {list.length ? (
+          <div className="pw-list">
+            {list.map((l) => (
+              <div key={l.id} className="pw-row">
+                <Icon name="globe" size={16} />
+                <div className="pw-text">
+                  <strong className="ellipsis">{host(l.origin)}</strong>
+                  <span className="ellipsis">{l.username || '(no username)'}</span>
+                </div>
+                <code className="pw-secret">{shown[l.id] ?? '••••••••••'}</code>
+                <IconButton icon={shown[l.id] ? 'eye-off' : 'eye'} size="sm" label={shown[l.id] ? 'Hide password' : 'Show password'} onClick={async () => {
+                  if (shown[l.id]) return setShown(({ [l.id]: _, ...rest }) => rest);
+                  const p = await invoke('passwords:reveal', { id: l.id });
+                  setShown((s) => ({ ...s, [l.id]: p }));
+                }} />
+                <IconButton icon="copy" size="sm" label="Copy password" onClick={() => copy(l.id)} />
+                <IconButton icon="trash-2" size="sm" label={`Delete password for ${host(l.origin)}`} onClick={() => invoke('passwords:remove', { id: l.id })} />
+              </div>
+            ))}
+          </div>
+        ) : <p className="set-empty">{logins.length ? 'No matches.' : 'No saved passwords yet.'}</p>}
+      </Group>
+      {never.length > 0 && (
+        <Group title="Never saved on these sites">
+          <div className="set-roots">
+            {never.map((o) => (
+              <div key={o} className="set-root">
+                <Icon name="globe" size={16} />
+                <div className="set-root-text"><span className="ellipsis">{host(o)}</span></div>
+                <IconButton icon="x" size="sm" label={`Offer to save passwords on ${host(o)} again`} onClick={() => invoke('passwords:allowSaving', { origin: o })} />
+              </div>
+            ))}
+          </div>
+        </Group>
+      )}
+    </>
+  );
+}
+
 function Privacy() {
   const [what, setWhat] = useState({ cache: true, cookies: false, history: false, downloads: false });
   const [busy, setBusy] = useState(false);
@@ -632,6 +749,9 @@ function Privacy() {
     <>
       <Group>
         <BoolRow k="privacy.saveHistory" title="Save browsing history" desc="Private windows never save history, cookies or downloads." />
+      </Group>
+      <AdblockGroup />
+      <Group title="Tracking">
         <BoolRow k="browser.doNotTrack" title="Send “Do Not Track” and Global Privacy Control" desc="Asks sites not to track you. Sites decide whether to honour it." />
         <BoolRow k="privacy.clearOnExit" title="Clear history, cookies and site data when JESTA closes" />
       </Group>

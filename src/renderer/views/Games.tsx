@@ -9,13 +9,13 @@ import { formatBytes, relativeTime } from '@shared/defaults';
 import type { GameState, LibraryItem } from '@shared/types';
 import './games.css';
 
-type Filter = 'all' | 'installed' | 'favorites' | 'steam' | 'epic' | 'manual';
+type Filter = 'all' | 'installed' | 'favorites' | 'steam' | 'epic' | 'xbox' | 'manual';
 type Sort = 'name' | 'recent' | 'playtime' | 'size';
 
 const art = (it: LibraryItem, kind: 'cover' | 'hero' | 'logo' | 'header') => `jesta-media://game/${it.id}/${kind}${it.meta.customCover && kind === 'cover' ? `?v=${encodeURIComponent(String(it.meta.customCover)).slice(-24)}` : ''}`;
 const lastPlayed = (it: LibraryItem) => Math.max(Number(it.meta.lastPlayed ?? 0), it.lastUsed || 0);
 const playtime = (it: LibraryItem) => Number(it.meta.playtimeMinutes ?? 0);
-const SOURCE_LABEL: Record<string, string> = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', manual: 'Added manually' };
+const SOURCE_LABEL: Record<string, string> = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', xbox: 'Xbox', manual: 'Added manually' };
 const sourceLabel = (it: LibraryItem) => SOURCE_LABEL[it.source] ?? 'Game';
 
 /** Live "Starting…" / "Playing" state for games launched from JESTA. */
@@ -64,7 +64,8 @@ export default function Games() {
     if (filter === 'favorites') l = l.filter((g) => g.favorite);
     if (filter === 'steam') l = l.filter((g) => g.source === 'steam');
     if (filter === 'epic') l = l.filter((g) => g.source === 'epic');
-    if (filter === 'manual') l = l.filter((g) => g.source !== 'steam' && g.source !== 'epic');
+    if (filter === 'xbox') l = l.filter((g) => g.source === 'xbox');
+    if (filter === 'manual') l = l.filter((g) => g.source !== 'steam' && g.source !== 'epic' && g.source !== 'xbox');
     if (collectionIds) l = l.filter((g) => collectionIds.has(g.id));
     const q = text.trim().toLowerCase();
     if (q) l = l.filter((g) => g.name.toLowerCase().includes(q));
@@ -100,6 +101,7 @@ export default function Games() {
               {steam && (steam.installed && steamEnabled ? ` · Steam: ${steam.gameCount} installed across ${steam.libraries.length} librar${steam.libraries.length === 1 ? 'y' : 'ies'}` : !steamEnabled ? ' · Steam discovery is off' : ' · Steam not detected')}
               {(() => { const n = (games ?? []).filter((g) => g.source === 'epic').length; return n ? ` · Epic: ${n} installed` : ''; })()}
               {(() => { const n = (games ?? []).filter((g) => g.source === 'gog').length; return n ? ` · GOG: ${n} installed` : ''; })()}
+              {(() => { const n = (games ?? []).filter((g) => g.source === 'xbox').length; return n ? ` · Xbox: ${n} installed` : ''; })()}
             </p>
           </div>
           <div className="surface-actions">
@@ -117,7 +119,7 @@ export default function Games() {
         {showHero && <Hero game={recent} onDetails={() => setDetails(recent)} activity={activity} />}
 
         <div className="games-controls">
-          <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'installed', label: 'Installed' }, { value: 'favorites', label: 'Favourites' }, { value: 'steam', label: 'Steam' }, ...((games ?? []).some((g) => g.source === 'epic') ? [{ value: 'epic' as const, label: 'Epic' }] : []), { value: 'manual', label: 'Other' }]} />
+          <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'installed', label: 'Installed' }, { value: 'favorites', label: 'Favourites' }, { value: 'steam', label: 'Steam' }, ...((games ?? []).some((g) => g.source === 'epic') ? [{ value: 'epic' as const, label: 'Epic' }] : []), ...((games ?? []).some((g) => g.source === 'xbox') ? [{ value: 'xbox' as const, label: 'Xbox' }] : []), { value: 'manual', label: 'Other' }]} />
           <Select
             value={collectionId ? String(collectionId) : 'none'}
             width={170}
@@ -205,8 +207,9 @@ const GameCard = memo(function GameCard({ g, onDetails, collectionId, collection
   ]);
   return (
     <div className="game-card" onContextMenu={menu.onContextMenu}>
-      <button className="game-card-art" onClick={onDetails} onDoubleClick={() => invoke('library:open', { itemId: g.id })} aria-label={`${g.name} details`}>
-        <Thumb src={art(g, 'cover')} alt={g.name} letter fallbackIcon="gamepad-2" />
+      <button className={`game-card-art ${g.meta.artStyle === 'logo' && !g.meta.customCover ? 'is-logo' : ''}`} onClick={onDetails} onDoubleClick={() => invoke('library:open', { itemId: g.id })} aria-label={`${g.name} details`}>
+        {g.meta.artStyle === 'logo' && !g.meta.customCover && <img className="game-card-glow" src={art(g, 'cover')} alt="" aria-hidden draggable={false} />}
+        <Thumb src={art(g, 'cover')} alt={g.name} letter fallbackIcon="gamepad-2" fit={g.meta.artStyle === 'logo' && !g.meta.customCover ? 'contain' : 'cover'} />
         <span className="game-card-fallback-name">{g.name}</span>
         {g.favorite && <Icon name="heart" size={13} className="game-card-fav" />}
       </button>
@@ -305,6 +308,12 @@ function GameDetails({ game, onClose, collections, state }: { game: LibraryItem;
               }}>Rename</Button>
             </div>
             {steam && <p className="gd-note">Artwork and details come from your local Steam installation{g.meta.coverPath ? '' : ' and Steam’s public image CDN'}. JESTA starts the game directly; Steam runs in the background because its games need it to sign in.</p>}
+            {g.source === 'xbox' && (
+              <p className="gd-note">
+                Found in your Xbox app and Microsoft Store installs. JESTA starts it through Windows.
+                {/^Microsoft\.4297127D64EC6$/i.test(String(g.meta.packageName ?? '')) && ' Java Edition opens Microsoft’s Minecraft Launcher first, because only it can sign you in to play.'}
+              </p>
+            )}
             {g.source === 'epic' && <p className="gd-note">Found in your Epic Games installs. JESTA starts the game directly; the Epic launcher runs in the background because Epic games need it to sign in.</p>}
           </div>
         </div>

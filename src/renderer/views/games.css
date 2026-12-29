@@ -348,3 +348,31 @@
   color: #4cc27f;
   border-color: rgb(76 194 127 / 0.45);
 }
+
+/* Store games ship square logos rather than posters: show the logo on a glow of its own colours. */
+.game-card-art.is-logo > .thumb {
+  inset: auto;
+  left: 18%;
+  top: 50%;
+  width: 64%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  transform: translateY(-50%);
+  background: transparent;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+}
+.game-card-glow {
+  position: absolute;
+  inset: -30%;
+  width: 160%;
+  height: 160%;
+  object-fit: cover;
+  filter: blur(38px) saturate(1.4) brightness(0.55);
+  opacity: 0.9;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.game-card-art.is-logo > .game-card-fallback-name {
+  display: none;
+}

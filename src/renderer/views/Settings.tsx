@@ -434,6 +434,7 @@ function GamesSection() {
       <Group title="Other launchers">
         <BoolRow k="games.epicEnabled" title="Find Epic Games games" desc="Reads the Epic Games launcher’s install records and artwork cache. JESTA never signs in to Epic." />
         <BoolRow k="games.gogEnabled" title="Find GOG games" desc="Reads the install records GOG Galaxy leaves in Windows." />
+        <BoolRow k="games.xboxEnabled" title="Find Xbox app and Microsoft Store games" desc="Lists games in XboxGames folders, plus Minecraft and Roblox from the Microsoft Store. JESTA never signs in to Xbox or Microsoft." />
       </Group>
       <Group title="Steam">
         <BoolRow k="games.steamEnabled" title="Find Steam games" desc="Reads Steam’s local library files to list installed games. JESTA never signs in to Steam." />

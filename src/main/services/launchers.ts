@@ -1,6 +1,8 @@
 // Games from other launchers, read from the launchers' own local files (read-only).
 //  • Epic Games: install manifests (*.item) plus the launcher's catalog cache for artwork.
 //  • GOG Galaxy: the per-game registry keys GOG writes on install.
+//  • Xbox app / Microsoft Store: the MicrosoftGame.config each game keeps in an XboxGames folder,
+//    plus well-known Store games (Minecraft, Roblox) that Windows lists as installed apps.
 // Nothing is invented: a game appears only if its launcher recorded an install.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -8,7 +10,7 @@ import { basename, join } from 'node:path';
 
 export interface LauncherGame {
   uid: string;
-  source: 'epic' | 'gog';
+  source: 'epic' | 'gog' | 'xbox';
   name: string;
   installDir: string;
   /** Main executable, when the launcher records one. */
@@ -165,6 +167,126 @@ export function parseGogRegistry(output: string): LauncherGame[] {
       sizeOnDisk: 0,
       meta: { gogId: key[1], launchArgs: vals.launchparam ?? '', workingDir: vals.workingdir || dir },
     });
+  }
+  return games;
+}
+
+// ── Xbox app / Microsoft Store ────────────────────────────────────────
+
+export interface PackagedApp { name: string; aumid: string }
+
+/** Store games that may be installed without an XboxGames folder, by package name. */
+const KNOWN_STORE_GAMES: { pkg: string; name: string; processNames: string[] }[] = [
+  { pkg: 'Microsoft.4297127D64EC6', name: 'Minecraft Launcher', processNames: ['minecraft.exe', 'minecraftlauncher.exe', 'javaw.exe'] },
+  { pkg: 'Microsoft.MinecraftUWP', name: 'Minecraft for Windows', processNames: ['minecraft.windows.exe'] },
+  { pkg: 'Microsoft.MinecraftEducationEdition', name: 'Minecraft Education', processNames: ['minecraft.windows.exe'] },
+  { pkg: 'ROBLOXCORPORATION.ROBLOX', name: 'Roblox', processNames: ['windows10universal.exe', 'robloxplayerbeta.exe'] },
+];
+
+const attr = (xml: string, tag: string, name: string): string | null => {
+  const el = new RegExp(`<${tag}\\b[^>]*>`, 'i').exec(xml.replace(/<!--[\s\S]*?-->/g, ''));
+  if (!el) return null;
+  const m = new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, 'i').exec(el[0]);
+  return m ? m[1] : null;
+};
+
+/** Read what a game's MicrosoftGame.config says about it. Comments are ignored. */
+export function parseMicrosoftGameConfig(xml: string): { identity: string; name: string; executables: string[]; appId: string; logos: string[] } | null {
+  const clean = xml.replace(/<!--[\s\S]*?-->/g, '');
+  const identity = attr(clean, 'Identity', 'Name');
+  const name = attr(clean, 'ShellVisuals', 'DefaultDisplayName');
+  if (!identity || !name || !/^[A-Za-z0-9._-]{1,128}$/.test(identity)) return null;
+  const executables: string[] = [];
+  let appId = '';
+  for (const m of clean.matchAll(/<Executable\b[^>]*>/gi)) {
+    const exe = /\bName\s*=\s*"([^"]+\.exe)"/i.exec(m[0])?.[1];
+    if (exe && !executables.includes(basename(exe).toLowerCase())) executables.push(basename(exe).toLowerCase());
+    appId ||= /\bId\s*=\s*"([A-Za-z0-9._-]+)"/.exec(m[0])?.[1] ?? '';
+  }
+  const logos = ['Square480x480Logo', 'Square150x150Logo', 'StoreLogo'].map((k) => attr(clean, 'ShellVisuals', k)).filter((x): x is string => !!x && !/[:]|\.\./.test(x));
+  return { identity, name: name.trim(), executables, appId: appId || 'Game', logos };
+}
+
+/** The installed app's id (AUMID) for a package, preferring the given app id. */
+export function aumidFor(apps: PackagedApp[], pkg: string, appId?: string): string | null {
+  const p = pkg.toLowerCase() + '_';
+  const mine = apps.filter((a) => a.aumid.toLowerCase().startsWith(p) && /^[A-Za-z0-9._-]+![A-Za-z0-9._-]+$/.test(a.aumid));
+  return (appId && mine.find((a) => a.aumid.toLowerCase().endsWith('!' + appId.toLowerCase()))?.aumid) || mine[0]?.aumid || null;
+}
+
+/** XboxGames folders on every drive that has one. */
+export function xboxGameRoots(): string[] {
+  const out: string[] = [];
+  for (let c = 67; c <= 90; c++) {
+    const root = `${String.fromCharCode(c)}:\\XboxGames`;
+    if (existsSync(root)) out.push(root);
+  }
+  return out;
+}
+
+/** Find a logo file, including the .scale-NNN variants packages often ship instead. */
+function logoFile(dir: string, rel: string): string | null {
+  const direct = join(dir, rel);
+  if (existsSync(direct)) return direct;
+  const ext = rel.slice(rel.lastIndexOf('.'));
+  const stem = rel.slice(0, -ext.length);
+  for (const sc of ['400', '200', '150', '125', '100']) {
+    const p = join(dir, `${stem}.scale-${sc}${ext}`);
+    if (existsSync(p)) return p;
+  }
+  return null;
+}
+
+export function scanXboxGames(roots: string[], apps: PackagedApp[]): LauncherGame[] {
+  const games: LauncherGame[] = [];
+  const seenNames = new Set<string>();
+  for (const root of roots) {
+    let dirs: string[] = [];
+    try {
+      dirs = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(root, d.name));
+    } catch {
+      continue;
+    }
+    for (const dir of dirs) {
+      const content = join(dir, 'Content');
+      let cfgName: string | undefined;
+      try {
+        cfgName = readdirSync(content).find((f) => f.toLowerCase() === 'microsoftgame.config');
+      } catch {
+        continue;
+      }
+      if (!cfgName) continue;
+      let cfg;
+      try {
+        cfg = parseMicrosoftGameConfig(readFileSync(join(content, cfgName), 'utf8'));
+      } catch {
+        continue;
+      }
+      if (!cfg) continue;
+      const aumid = aumidFor(apps, cfg.identity, cfg.appId);
+      if (!aumid) continue; // folder left behind by an uninstalled game
+      const logo = cfg.logos.map((l) => logoFile(content, l)).find(Boolean) ?? null;
+      const known = KNOWN_STORE_GAMES.find((k) => k.pkg.toLowerCase() === cfg.identity.toLowerCase());
+      seenNames.add(cfg.name.toLowerCase());
+      games.push({
+        uid: `xbox:${cfg.identity.toLowerCase()}`,
+        source: 'xbox',
+        name: cfg.name,
+        installDir: content,
+        exePath: null,
+        processNames: [...new Set([...cfg.executables, ...(known?.processNames ?? [])])],
+        sizeOnDisk: 0,
+        meta: { aumid, packageName: cfg.identity, logoPath: logo, artStyle: logo ? 'logo' : null },
+      });
+    }
+  }
+  // Store games installed without the Xbox app (no XboxGames folder).
+  for (const k of KNOWN_STORE_GAMES) {
+    if (seenNames.has(k.name.toLowerCase()) || games.some((g) => g.meta.packageName === k.pkg)) continue;
+    const aumid = aumidFor(apps, k.pkg);
+    if (!aumid) continue;
+    seenNames.add(k.name.toLowerCase());
+    games.push({ uid: `xbox:${k.pkg.toLowerCase()}`, source: 'xbox', name: k.name, installDir: '', exePath: null, processNames: k.processNames, sizeOnDisk: 0, meta: { aumid, packageName: k.pkg, logoPath: null, artStyle: null } });
   }
   return games;
 }

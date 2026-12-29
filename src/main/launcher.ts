@@ -68,6 +68,14 @@ export async function launchItem(item: LibraryItem): Promise<LaunchResult> {
       return { ok: true };
     }
 
+    if (item.kind === 'game' && item.source === 'xbox') {
+      // Xbox app / Microsoft Store games start through Windows, like any Store app.
+      const aumid = typeof item.meta.aumid === 'string' ? item.meta.aumid : '';
+      if (!isValidAumid(aumid)) return { ok: false, error: 'Invalid application id' };
+      await new Promise<void>((resolve, reject) => execFile('explorer.exe', [`shell:AppsFolder\\${aumid}`], (err) => (err && err.code !== 1 ? reject(err) : resolve())));
+      return { ok: true };
+    }
+
     if (item.kind === 'game' && item.source === 'gog') {
       const exe = typeof item.meta.exePath === 'string' ? item.meta.exePath : item.path;
       if (!existsSync(exe) || extname(exe).toLowerCase() !== '.exe') return { ok: false, error: 'The game’s program file is missing. Reinstall it in GOG Galaxy.' };
@@ -99,7 +107,7 @@ export async function launchItem(item: LibraryItem): Promise<LaunchResult> {
 }
 
 export function revealItem(item: LibraryItem): void {
-  if (item.source === 'uwp' || item.kind === 'web') return;
+  if (item.source === 'uwp' || item.kind === 'web' || item.path.startsWith('shell:')) return;
   if (item.kind === 'game' && item.source === 'steam' && typeof item.meta.installDir === 'string' && existsSync(item.meta.installDir)) {
     shell.openPath(item.meta.installDir);
     return;

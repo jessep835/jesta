@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import type { AppContext } from './context';
 import { scanPackagedApps, scanStartMenu, startMenuDirs } from './services/apps';
 import { candidateSteamPaths, scanSteam, type SteamScan } from './services/steam';
-import { gameExecutables, parseGogRegistry, scanEpic, type LauncherGame } from './services/launchers';
+import { gameExecutables, parseGogRegistry, scanEpic, scanXboxGames, xboxGameRoots, type LauncherGame } from './services/launchers';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -74,6 +74,14 @@ async function discoverLauncherGames(ctx: AppContext): Promise<number> {
   const found: LauncherGame[] = [];
   const epicOn = ctx.settings.get('games.epicEnabled');
   const gogOn = ctx.settings.get('games.gogEnabled');
+  const xboxOn = ctx.settings.get('games.xboxEnabled');
+  let xboxLooked = false;
+  if (xboxOn) {
+    // Windows' own list of installed apps gives each Store game's launch id.
+    const packaged = await scanPackagedApps();
+    xboxLooked = packaged.length > 0;
+    found.push(...scanXboxGames(xboxGameRoots(), packaged.map((a) => ({ name: a.name, aumid: a.target }))));
+  }
   if (epicOn) found.push(...scanEpic(process.env.ProgramData ?? 'C:\\ProgramData'));
   if (gogOn) {
     for (const g of parseGogRegistry(await readGogRegistry())) {
@@ -81,19 +89,21 @@ async function discoverLauncherGames(ctx: AppContext): Promise<number> {
       found.push({ ...g, processNames: gameExecutables(g.installDir, [g.exePath]) });
     }
   }
-  const seen = { epic: new Set<string>(), gog: new Set<string>() };
+  const seen = { epic: new Set<string>(), gog: new Set<string>(), xbox: new Set<string>() };
   ctx.db.tx(() => {
     for (const g of found) {
       seen[g.source].add(g.uid);
       ctx.library.upsert({
-        uid: g.uid, kind: 'game', source: g.source, name: g.name, path: g.exePath ?? g.installDir, size: g.sizeOnDisk,
-        meta: { ...g.meta, installDir: g.installDir, exePath: g.exePath, processNames: g.processNames, installed: true, sizeOnDisk: g.sizeOnDisk },
+        uid: g.uid, kind: 'game', source: g.source, name: g.name,
+        path: g.exePath ?? (g.installDir || (typeof g.meta.aumid === 'string' ? `shell:AppsFolder\\${g.meta.aumid}` : '')), size: g.sizeOnDisk,
+        meta: { ...g.meta, installDir: g.installDir, exePath: g.exePath, processNames: g.processNames, installed: true, sizeOnDisk: g.sizeOnDisk, ...(typeof g.meta.logoPath === 'string' ? { coverPath: g.meta.logoPath } : {}) },
       });
     }
   });
   // Only forget a launcher's games when we actually looked at that launcher.
   if (epicOn) ctx.library.pruneSource('epic', 'game', seen.epic);
   if (gogOn) ctx.library.pruneSource('gog', 'game', seen.gog);
+  if (xboxLooked) ctx.library.pruneSource('xbox', 'game', seen.xbox);
   ctx.search.invalidate();
   return found.length;
 }

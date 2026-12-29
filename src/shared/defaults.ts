@@ -52,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   'games.steamEnabled': true,
   'games.epicEnabled': true,
   'games.gogEnabled': true,
+  'games.xboxEnabled': true,
   'media.volume': 0.8,
   'media.resume': true,
   'downloads.directory': '',

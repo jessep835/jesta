@@ -164,3 +164,24 @@ Verified in a scratch profile:
 - Suggestions appeared while typing.
 - HTTPS-only: example.com was upgraded. neverssl.com showed the warning, and Continue loaded it.
 - All 12 Settings sections opened without errors.
+
+## Xbox app and Microsoft Store games (v0.3.1)
+
+**Discovery**
+- Games now include titles installed through the Xbox app or the Microsoft Store.
+- JESTA reads each game's `MicrosoftGame.config` in any drive's `XboxGames` folder.
+- It matches that to Windows' list of installed apps for the launch id, and skips folders left by uninstalled games.
+- Minecraft (Launcher and for Windows), Minecraft Education and Roblox are also found when installed from the Store without an XboxGames folder.
+
+**Launching and status**
+- Games launch through Windows like any Store app.
+- "Playing" status uses each game's executable names.
+
+**Logo cards**
+- These packages ship square logos, not posters.
+- Cards show the logo centred on a blurred glow of its own colours.
+
+**Settings**
+- Settings → Games has "Find Xbox app and Microsoft Store games".
+
+Verified in a scratch profile: Minecraft for Windows, Minecraft Launcher and Roblox were found with the correct launch ids, and their logo cards render cleanly. None was launched during testing.

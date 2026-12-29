@@ -53,6 +53,7 @@ const VALIDATORS: { [K in SettingKey]: Validator } = {
   'games.steamEnabled': isBool,
   'games.epicEnabled': isBool,
   'games.gogEnabled': isBool,
+  'games.xboxEnabled': isBool,
   'media.volume': isNum(0, 1),
   'media.resume': isBool,
   'downloads.directory': (v) => isStr(v) && (v as string).length < 4096,

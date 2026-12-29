@@ -64,6 +64,7 @@ export interface Settings {
   'games.steamEnabled': boolean;
   'games.epicEnabled': boolean;
   'games.gogEnabled': boolean;
+  'games.xboxEnabled': boolean;
   'media.volume': number;
   'media.resume': boolean;
   'downloads.directory': string;
@@ -232,7 +233,7 @@ export interface GameMeta {
 export interface LibraryItem {
   id: number;
   kind: ItemKind;
-  source: 'startmenu' | 'uwp' | 'steam' | 'epic' | 'gog' | 'manual' | 'index';
+  source: 'startmenu' | 'uwp' | 'steam' | 'epic' | 'gog' | 'xbox' | 'manual' | 'index';
   name: string;
   path: string;
   ext: string;

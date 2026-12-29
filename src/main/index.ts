@@ -193,7 +193,7 @@ async function main(): Promise<void> {
       if (key === 'window.trayEnabled' || key === '*') updateTray();
       if (key === 'updates.auto' || key === '*') updater?.onSettingChanged();
       if (key === 'browser.spellcheck' || key === '*') webSession.setSpellCheckerEnabled(settings.get('browser.spellcheck'));
-      if (key === 'games.steamEnabled' || key === 'games.epicEnabled' || key === 'games.gogEnabled') void discoverGames(ctx).then(() => ctx.broadcast('library:changed', { kinds: ['game'] }));
+      if (key === 'games.steamEnabled' || key === 'games.epicEnabled' || key === 'games.gogEnabled' || key === 'games.xboxEnabled') void discoverGames(ctx).then(() => ctx.broadcast('library:changed', { kinds: ['game'] }));
     },
   });
   updater = setupUpdater(ctx, router);

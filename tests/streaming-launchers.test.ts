@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mapAudiusTrack, mapStation, remoteId, safeUrl, StreamingService } from '../src/main/services/streaming';
-import { epicLaunchUrl, parseGogRegistry, scanEpic } from '../src/main/services/launchers';
+import { aumidFor, epicLaunchUrl, parseGogRegistry, parseMicrosoftGameConfig, scanEpic, scanXboxGames } from '../src/main/services/launchers';
 import { parseRunningAppId, parseTasklist, processNamesFor } from '../src/main/services/game-activity';
 import type { LibraryItem } from '../src/shared/types';
 import { tempDb, tempDir } from './helpers';
@@ -134,5 +134,55 @@ describe('running game detection', () => {
   it('falls back to the item’s own program file', () => {
     const item = { path: 'C:\\Games\\Thing\\Thing.exe', meta: {} } as unknown as LibraryItem;
     expect(processNamesFor(item)).toEqual(['thing.exe']);
+  });
+});
+
+describe('Xbox app and Microsoft Store games', () => {
+  const cfg = (identity: string, name: string, exe = 'Game.exe') => `<?xml version="1.0"?>
+<Game configVersion="1">
+  <Identity Name="${identity}" Publisher="CN=Example" Version="1.0.0.0"/>
+  <ExecutableList>
+    <!-- <Executable Name="Commented.exe" Id="Nope"/> -->
+    <Executable Name="${exe}" TargetDeviceFamily="PC" Id="Game"/>
+  </ExecutableList>
+  <ShellVisuals DefaultDisplayName="${name}" PublisherDisplayName="Example" Square150x150Logo="Assets/Logo.png" StoreLogo="StoreLogo.png"/>
+</Game>`;
+
+  it('reads MicrosoftGame.config, ignoring comments', () => {
+    expect(parseMicrosoftGameConfig(cfg('Example.BlockQuest', 'Block Quest', 'BlockQuest.exe'))).toEqual({ identity: 'Example.BlockQuest', name: 'Block Quest', executables: ['blockquest.exe'], appId: 'Game', logos: ['Assets/Logo.png', 'StoreLogo.png'] });
+    expect(parseMicrosoftGameConfig('<Game/>')).toBeNull();
+  });
+
+  it('finds the launch id for a package', () => {
+    const apps = [{ name: 'A', aumid: 'Example.BlockQuest_abc123!App' }, { name: 'B', aumid: 'Example.BlockQuest_abc123!Game' }, { name: 'C', aumid: 'Other_1!App' }];
+    expect(aumidFor(apps, 'Example.BlockQuest', 'Game')).toBe('Example.BlockQuest_abc123!Game');
+    expect(aumidFor(apps, 'example.blockquest')).toBe('Example.BlockQuest_abc123!App');
+    expect(aumidFor(apps, 'Missing.Game')).toBeNull();
+  });
+
+  it('lists installed games and known Store games, skipping leftovers and duplicates', () => {
+    const root = tempDir('jesta-xbox-');
+    const add = (folder: string, xml: string, logo?: string) => {
+      const content = join(root, folder, 'Content');
+      mkdirSync(join(content, 'Assets'), { recursive: true });
+      writeFileSync(join(content, 'MicrosoftGame.config'), xml);
+      if (logo) writeFileSync(join(content, logo), 'png');
+    };
+    add('Block Quest', cfg('Example.BlockQuest', 'Block Quest', 'BlockQuest.exe'), 'Assets/Logo.scale-200.png');
+    add('Uninstalled', cfg('Example.Gone', 'Gone Game'));
+    add('Roblox', cfg('ROBLOXCorporation.RobloxGDK', 'Roblox', 'RobloxPlayerBeta.exe'));
+    const apps = [
+      { name: 'Block Quest', aumid: 'Example.BlockQuest_abc!Game' },
+      { name: 'Roblox', aumid: 'ROBLOXCorporation.RobloxGDK_55nm!Game' },
+      { name: 'Roblox', aumid: 'ROBLOXCORPORATION.ROBLOX_55nm!App' },
+      { name: 'Minecraft for Windows', aumid: 'Microsoft.MinecraftUWP_8wek!Game' },
+    ];
+    const games = scanXboxGames([root], apps);
+    expect(games.map((g) => g.name).sort()).toEqual(['Block Quest', 'Minecraft for Windows', 'Roblox']);
+    const bq = games.find((g) => g.name === 'Block Quest')!;
+    expect(bq).toMatchObject({ uid: 'xbox:example.blockquest', source: 'xbox', meta: { aumid: 'Example.BlockQuest_abc!Game', artStyle: 'logo' } });
+    expect(String(bq.meta.logoPath)).toMatch(/Logo\.scale-200\.png$/);
+    expect(games.find((g) => g.name === 'Roblox')!.meta.aumid).toBe('ROBLOXCorporation.RobloxGDK_55nm!Game');
+    expect(games.find((g) => g.name === 'Minecraft for Windows')!.processNames).toContain('minecraft.windows.exe');
   });
 });

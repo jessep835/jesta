@@ -103,3 +103,28 @@ To use a throwaway profile, set `JESTA_USER_DATA=<folder>`. The single-instance 
   - Library thumbnails for video files (only images get thumbnails today).
   - Per-site zoom memory UI in Settings (zoom persists per site, but there's no list to manage it).
   - Sync between devices is out of scope by design: everything is local.
+
+## Music streaming and direct game launching (v0.2.0)
+
+**Music without downloads.** Media now opens on a Discover screen when no music folders are set up.
+- Discover: full tracks from Audius's public API (trending, genres, search).
+- Radio: live stations from Radio Browser (most listened, by local country, by genre, search).
+- Saved: songs and stations you heart, kept in a new `saved_streams` table.
+- Services: opens YouTube Music, SoundCloud, Bandcamp, Mixcloud, Audiomack and Audius as JESTA tabs.
+- Spotify, Apple Music and Tidal are not listed. They need Widevine DRM, which stock Electron lacks, and the screen says so.
+- Streamed items use negative ids, so they never mix with local library rows.
+- The player skips seeking and saving progress for live radio.
+
+**Games.**
+- Steam games start through `steam.exe -silent -applaunch <id>`. The game opens straight away and Steam stays in the background.
+- Epic Games installs are read from the launcher's manifests (games only, skipping DLC and incomplete installs). Covers come from its catalog cache. They launch through the launcher's silent launch link.
+- GOG Galaxy installs are read from the registry and their program files start directly.
+- Games show "Starting…" and then "Playing" (Steam's RunningAppID value, or the process list for others). The monitor polls only while a launched game is tracked.
+
+Verified in a scratch profile:
+- Discover listed 100 tracks, and one played (position advanced).
+- A radio station played live and appeared in Saved after hearting it.
+- SoundCloud opened as a JESTA tab.
+- Genshin Impact was discovered from Epic with its cover.
+- Notepad, added as a test game, went Starting… → Playing → back to Play when it was closed.
+- Real Steam/Epic games were not launched during testing.

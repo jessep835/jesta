@@ -34,6 +34,8 @@ export const DEFAULT_SETTINGS: Settings = {
   'library.excludePatterns': ['node_modules', '.git', '$RECYCLE.BIN', 'AppData', '*.tmp', '~$*', '.cache', '__pycache__'],
   'games.layout': 'grid',
   'games.steamEnabled': true,
+  'games.epicEnabled': true,
+  'games.gogEnabled': true,
   'media.volume': 0.8,
   'media.resume': true,
   'downloads.directory': '',

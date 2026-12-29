@@ -11,6 +11,8 @@ import { BookmarkStore } from './services/bookmarks';
 import { HistoryStore } from './services/history';
 import { LibraryStore } from './services/library';
 import { MediaStore } from './services/media';
+import { StreamingService } from './services/streaming';
+import { GameActivity } from './services/game-activity';
 import { SearchService } from './services/search';
 import { Indexer } from './services/indexer';
 import { IpcRouter } from './ipc/router';
@@ -64,6 +66,7 @@ async function main(): Promise<void> {
   const history = new HistoryStore(db);
   const library = new LibraryStore(db);
   const media = new MediaStore(db);
+  const streaming = new StreamingService(db, app.getVersion());
 
   const webSession = session.fromPartition('persist:jesta');
   const privateSession = session.fromPartition('jesta-private');
@@ -84,7 +87,8 @@ async function main(): Promise<void> {
   let quitting = false;
   let shuttingDown = false;
   const ctx: AppContext = {
-    db, settings, workspaces, pins, bookmarks, history, library, media,
+    db, settings, workspaces, pins, bookmarks, history, library, media, streaming,
+    games: new GameActivity((states) => ctx.broadcast('games:activity', states)),
     search: null as unknown as SearchService,
     indexer: null as unknown as Indexer,
     paths, webSession, privateSession,
@@ -167,7 +171,7 @@ async function main(): Promise<void> {
       if (key === 'shortcuts.overrides' || key === '*') for (const w of windows) w.tabs.refreshShortcuts();
       if (key === 'window.trayEnabled' || key === '*') updateTray();
       if (key === 'updates.auto' || key === '*') updater?.onSettingChanged();
-      if (key === 'games.steamEnabled') void discoverGames(ctx).then(() => ctx.broadcast('library:changed', { kinds: ['game'] }));
+      if (key === 'games.steamEnabled' || key === 'games.epicEnabled' || key === 'games.gogEnabled') void discoverGames(ctx).then(() => ctx.broadcast('library:changed', { kinds: ['game'] }));
     },
   });
   updater = setupUpdater(ctx, router);

@@ -17,6 +17,16 @@ import { Readable } from 'node:stream';
 import type { AppContext } from './context';
 import { STEAM_CDN } from './services/steam';
 
+const ALLOWED_ART_HOST = /(^|\.)(epicgames\.com|unrealengine\.com|epicgames\.net)$/;
+const safeHost = (u: string): string => {
+  try {
+    const url = new URL(u);
+    return url.protocol === 'https:' ? url.hostname : '';
+  } catch {
+    return '';
+  }
+};
+
 export const MEDIA_SCHEME = 'jesta-media';
 
 export function registerMediaScheme(): void {
@@ -141,6 +151,23 @@ export class IconService {
         /* offline */
       }
       if (kind === 'cover' && typeof meta.headerPath === 'string' && existsSync(meta.headerPath)) return fileResponse(meta.headerPath);
+    }
+    // Launchers that record artwork links (Epic's catalog cache): fetch once, cache on disk.
+    const urlKey = kind === 'cover' ? 'coverUrl' : kind === 'hero' || kind === 'header' ? 'heroUrl' : kind === 'logo' ? 'logoUrl' : null;
+    const remote = urlKey ? meta[urlKey] : null;
+    if (typeof remote === 'string' && ALLOWED_ART_HOST.test(safeHost(remote))) {
+      const cached = join(this.ctx.paths.covers, `${createHash('sha1').update(remote).digest('hex').slice(0, 24)}${extname(new URL(remote).pathname).toLowerCase() === '.png' ? '.png' : '.jpg'}`);
+      if (existsSync(cached)) return fileResponse(cached);
+      try {
+        const res = await net.fetch(remote, { signal: AbortSignal.timeout(10000) } as RequestInit);
+        if (res.ok && /^image\//.test(res.headers.get('content-type') ?? '')) {
+          await mkdir(this.ctx.paths.covers, { recursive: true });
+          await writeFile(cached, Buffer.from(await res.arrayBuffer()));
+          return fileResponse(cached);
+        }
+      } catch {
+        /* offline: fall through to the program icon */
+      }
     }
     if (item.source !== 'steam' && (kind === 'icon' || kind === 'cover')) {
       const icon = await this.icon(itemId);

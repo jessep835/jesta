@@ -6,15 +6,35 @@ import { itemMenu } from '../lib/library';
 import { Icon } from '../components/Icon';
 import { Button, Dialog, EmptyState, IconButton, Menu, Segmented, Select, Skeleton, TextField, Thumb, useContextMenu } from '../components/ui';
 import { formatBytes, relativeTime } from '@shared/defaults';
-import type { LibraryItem } from '@shared/types';
+import type { GameState, LibraryItem } from '@shared/types';
 import './games.css';
 
-type Filter = 'all' | 'installed' | 'favorites' | 'steam' | 'manual';
+type Filter = 'all' | 'installed' | 'favorites' | 'steam' | 'epic' | 'manual';
 type Sort = 'name' | 'recent' | 'playtime' | 'size';
 
 const art = (it: LibraryItem, kind: 'cover' | 'hero' | 'logo' | 'header') => `jesta-media://game/${it.id}/${kind}${it.meta.customCover && kind === 'cover' ? `?v=${encodeURIComponent(String(it.meta.customCover)).slice(-24)}` : ''}`;
 const lastPlayed = (it: LibraryItem) => Math.max(Number(it.meta.lastPlayed ?? 0), it.lastUsed || 0);
 const playtime = (it: LibraryItem) => Number(it.meta.playtimeMinutes ?? 0);
+const SOURCE_LABEL: Record<string, string> = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', manual: 'Added manually' };
+const sourceLabel = (it: LibraryItem) => SOURCE_LABEL[it.source] ?? 'Game';
+
+/** Live "Starting…" / "Playing" state for games launched from JESTA. */
+function useGameActivity(): Record<number, GameState> {
+  const [st, setSt] = useState<Record<number, GameState>>({});
+  useEffect(() => {
+    invoke('games:activity').then(setSt).catch(() => undefined);
+    return window.jesta.on('games:activity', setSt);
+  }, []);
+  return st;
+}
+
+function PlayButton({ g, state, size = 'md', label = true }: { g: LibraryItem; state?: GameState; size?: 'sm' | 'md' | 'lg'; label?: boolean }) {
+  if (state === 'running')
+    return <Button size={size} variant="secondary" icon="gamepad-2" disabled className="play-running">{label ? 'Playing' : null}</Button>;
+  if (state === 'launching')
+    return <Button size={size} variant="primary" loading disabled>{label ? 'Starting…' : null}</Button>;
+  return <Button size={size} variant="primary" icon="play" onClick={() => invoke('library:open', { itemId: g.id })}>{label ? 'Play' : null}</Button>;
+}
 
 export default function Games() {
   const layout = useApp((s) => s.settings['games.layout']);
@@ -24,6 +44,7 @@ export default function Games() {
   const { data: steam } = useLive(() => invoke('games:steamStatus'), ['library:changed']);
   const { data: collections = [], reload: reloadCollections } = useLive(() => invoke('collections:list', { scope: 'games' }), ['library:changed']);
   const [filter, setFilter] = useState<Filter>('all');
+  const activity = useGameActivity();
   const [sort, setSort] = useState<Sort>('recent');
   const [text, setText] = useState('');
   const [collectionId, setCollectionId] = useState<number | null>(null);
@@ -42,7 +63,8 @@ export default function Games() {
     if (filter === 'installed') l = l.filter((g) => g.meta.installed !== false);
     if (filter === 'favorites') l = l.filter((g) => g.favorite);
     if (filter === 'steam') l = l.filter((g) => g.source === 'steam');
-    if (filter === 'manual') l = l.filter((g) => g.source !== 'steam');
+    if (filter === 'epic') l = l.filter((g) => g.source === 'epic');
+    if (filter === 'manual') l = l.filter((g) => g.source !== 'steam' && g.source !== 'epic');
     if (collectionIds) l = l.filter((g) => collectionIds.has(g.id));
     const q = text.trim().toLowerCase();
     if (q) l = l.filter((g) => g.name.toLowerCase().includes(q));
@@ -61,7 +83,7 @@ export default function Games() {
     setRefreshing(true);
     try {
       const n = await invoke('games:refresh');
-      useApp.getState().toast({ kind: 'success', title: 'Games refreshed', body: `${n} Steam game${n === 1 ? '' : 's'} found` });
+      useApp.getState().toast({ kind: 'success', title: 'Games refreshed', body: `${n} game${n === 1 ? '' : 's'} found` });
     } finally {
       setRefreshing(false);
     }
@@ -76,6 +98,8 @@ export default function Games() {
             <p className="surface-subtitle">
               {games ? `${games.length} game${games.length === 1 ? '' : 's'}` : 'Loading…'}
               {steam && (steam.installed && steamEnabled ? ` · Steam: ${steam.gameCount} installed across ${steam.libraries.length} librar${steam.libraries.length === 1 ? 'y' : 'ies'}` : !steamEnabled ? ' · Steam discovery is off' : ' · Steam not detected')}
+              {(() => { const n = (games ?? []).filter((g) => g.source === 'epic').length; return n ? ` · Epic: ${n} installed` : ''; })()}
+              {(() => { const n = (games ?? []).filter((g) => g.source === 'gog').length; return n ? ` · GOG: ${n} installed` : ''; })()}
             </p>
           </div>
           <div className="surface-actions">
@@ -90,10 +114,10 @@ export default function Games() {
 
         {steam?.error && <div className="games-note"><Icon name="triangle-alert" size={14} /> Steam scan problem: {steam.error}</div>}
 
-        {showHero && <Hero game={recent} onDetails={() => setDetails(recent)} />}
+        {showHero && <Hero game={recent} onDetails={() => setDetails(recent)} activity={activity} />}
 
         <div className="games-controls">
-          <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'installed', label: 'Installed' }, { value: 'favorites', label: 'Favourites' }, { value: 'steam', label: 'Steam' }, { value: 'manual', label: 'Other' }]} />
+          <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'installed', label: 'Installed' }, { value: 'favorites', label: 'Favourites' }, { value: 'steam', label: 'Steam' }, ...((games ?? []).some((g) => g.source === 'epic') ? [{ value: 'epic' as const, label: 'Epic' }] : []), { value: 'manual', label: 'Other' }]} />
           <Select
             value={collectionId ? String(collectionId) : 'none'}
             width={170}
@@ -123,29 +147,29 @@ export default function Games() {
           games?.length ? (
             <EmptyState icon="search" title="No games match" body="Try another filter or search." />
           ) : (
-            <EmptyState icon="gamepad-2" title="No games found" body={steam?.installed ? 'Steam is installed, but no installed games were found in its libraries.' : 'JESTA finds installed Steam games automatically. Add any other game by choosing its executable.'}>
+            <EmptyState icon="gamepad-2" title="No games found" body={steam?.installed ? 'Steam is installed, but no installed games were found in its libraries.' : 'JESTA finds installed Steam, Epic Games and GOG games automatically. Add any other game by choosing its program file.'}>
               <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add a game</Button>
               <Button icon="refresh-cw" onClick={refresh}>Scan again</Button>
             </EmptyState>
           )
         ) : layout === 'grid' ? (
           <div className="games-grid">
-            {list.map((g) => <GameCard key={g.id} g={g} onDetails={() => setDetails(g)} collectionId={collectionId ?? undefined} collections={collections} />)}
+            {list.map((g) => <GameCard key={g.id} g={g} onDetails={() => setDetails(g)} collectionId={collectionId ?? undefined} collections={collections} state={activity[g.id]} />)}
           </div>
         ) : (
           <div className="games-list">
             <div className="games-list-head"><span>Name</span><span>Last played</span><span>Play time</span><span>Size</span><span /></div>
-            {list.map((g) => <GameRow key={g.id} g={g} onDetails={() => setDetails(g)} collectionId={collectionId ?? undefined} />)}
+            {list.map((g) => <GameRow key={g.id} g={g} onDetails={() => setDetails(g)} collectionId={collectionId ?? undefined} state={activity[g.id]} />)}
           </div>
         )}
       </div>
-      {details && <GameDetails game={details} onClose={() => setDetails(null)} collections={collections} />}
+      {details && <GameDetails game={details} onClose={() => setDetails(null)} collections={collections} state={activity[details.id]} />}
       <AddGameDialog open={adding} onClose={() => setAdding(false)} />
     </div>
   );
 }
 
-function Hero({ game, onDetails }: { game: LibraryItem; onDetails: () => void }) {
+function Hero({ game, onDetails, activity }: { game: LibraryItem; onDetails: () => void; activity: Record<number, GameState> }) {
   const [heroOk, setHeroOk] = useState(true);
   useEffect(() => setHeroOk(true), [game.id]);
   return (
@@ -160,7 +184,7 @@ function Hero({ game, onDetails }: { game: LibraryItem; onDetails: () => void })
           {playtime(game) > 0 && ` · ${formatPlaytime(playtime(game))} played`}
         </p>
         <div className="games-hero-actions">
-          <Button variant="primary" size="lg" icon="play" onClick={() => invoke('library:open', { itemId: game.id })}>Play</Button>
+          <PlayButton g={game} state={activity[game.id]} size="lg" />
           <Button size="lg" variant="ghost" icon="info" onClick={onDetails}>Details</Button>
         </div>
       </div>
@@ -174,7 +198,7 @@ export function formatPlaytime(min: number): string {
   return h < 10 ? `${h.toFixed(1)} h` : `${Math.round(h).toLocaleString()} h`;
 }
 
-const GameCard = memo(function GameCard({ g, onDetails, collectionId, collections }: { g: LibraryItem; onDetails: () => void; collectionId?: number; collections: { id: number; name: string }[] }) {
+const GameCard = memo(function GameCard({ g, onDetails, collectionId, collections, state }: { g: LibraryItem; onDetails: () => void; collectionId?: number; collections: { id: number; name: string }[]; state?: GameState }) {
   const menu = useContextMenu(() => [
     ...itemMenu(g, { onDetails, collectionId }),
     ...(collections.length ? [{ id: 'sep-c', label: '', separator: true }, ...collections.map((c) => ({ id: `c${c.id}`, label: `Add to ${c.name}`, icon: 'tag', onSelect: () => invoke('collections:addItem', { collectionId: c.id, itemId: g.id }) }))] : []),
@@ -186,35 +210,39 @@ const GameCard = memo(function GameCard({ g, onDetails, collectionId, collection
         <span className="game-card-fallback-name">{g.name}</span>
         {g.favorite && <Icon name="heart" size={13} className="game-card-fav" />}
       </button>
-      <button className="game-card-play" onClick={() => invoke('library:open', { itemId: g.id })} aria-label={`Play ${g.name}`} data-tip={`Play ${g.name}`}>
-        <Icon name="play" size={16} />
-      </button>
+      {state ? (
+        <span className={`game-card-state is-${state}`}>{state === 'running' ? 'Playing' : 'Starting…'}</span>
+      ) : (
+        <button className="game-card-play" onClick={() => invoke('library:open', { itemId: g.id })} aria-label={`Play ${g.name}`} data-tip={`Play ${g.name}`}>
+          <Icon name="play" size={16} />
+        </button>
+      )}
       <div className="game-card-name ellipsis" title={g.name}>{g.name}</div>
-      <div className="game-card-meta ellipsis tnum">{lastPlayed(g) ? relativeTime(lastPlayed(g)) : g.source === 'steam' ? 'Not played yet' : 'Added manually'}</div>
+      <div className="game-card-meta ellipsis tnum">{state === 'running' ? 'Playing now' : lastPlayed(g) ? relativeTime(lastPlayed(g)) : g.source === 'manual' ? 'Added manually' : `${sourceLabel(g)} · not played yet`}</div>
       {menu.element}
     </div>
   );
 });
 
-function GameRow({ g, onDetails, collectionId }: { g: LibraryItem; onDetails: () => void; collectionId?: number }) {
+function GameRow({ g, onDetails, collectionId, state }: { g: LibraryItem; onDetails: () => void; collectionId?: number; state?: GameState }) {
   const menu = useContextMenu(() => itemMenu(g, { onDetails, collectionId }));
   return (
     <div className="games-row" onContextMenu={menu.onContextMenu} onDoubleClick={() => invoke('library:open', { itemId: g.id })}>
       <button className="games-row-name" onClick={onDetails}>
         <span className="games-row-art"><Thumb src={art(g, 'header')} alt={g.name} letter /></span>
         <span className="ellipsis">{g.name}</span>
-        {g.source === 'steam' && <span className="badge">Steam</span>}
+        {g.source !== 'manual' && <span className="badge">{sourceLabel(g)}</span>}
       </button>
       <span className="tnum">{lastPlayed(g) ? relativeTime(lastPlayed(g)) : '—'}</span>
       <span className="tnum">{playtime(g) ? formatPlaytime(playtime(g)) : '—'}</span>
       <span className="tnum">{g.size ? formatBytes(g.size) : '—'}</span>
-      <span><Button size="sm" variant="primary" icon="play" onClick={() => invoke('library:open', { itemId: g.id })}>Play</Button></span>
+      <span><PlayButton g={g} state={state} size="sm" /></span>
       {menu.element}
     </div>
   );
 }
 
-function GameDetails({ game, onClose, collections }: { game: LibraryItem; onClose: () => void; collections: { id: number; name: string }[] }) {
+function GameDetails({ game, onClose, collections, state }: { game: LibraryItem; onClose: () => void; collections: { id: number; name: string }[]; state?: GameState }) {
   const [g, setG] = useState(game);
   const [args, setArgs] = useState(String(game.meta.args ?? ''));
   const [collMenu, setCollMenu] = useState<HTMLElement | null>(null);
@@ -228,7 +256,7 @@ function GameDetails({ game, onClose, collections }: { game: LibraryItem; onClos
   }, [game.id]);
   const steam = g.source === 'steam';
   const rows: [string, string][] = [
-    ['Source', steam ? `Steam · App ${g.meta.appId}` : 'Added manually'],
+    ['Source', steam ? `Steam · App ${g.meta.appId}` : sourceLabel(g)],
     ['Last played', lastPlayed(g) ? new Date(lastPlayed(g)).toLocaleString() : 'Never'],
     ...(steam ? [['Play time', playtime(g) ? formatPlaytime(playtime(g)) : '—'] as [string, string]] : []),
     ...(g.size ? [['Size on disk', formatBytes(g.size)] as [string, string]] : []),
@@ -247,7 +275,7 @@ function GameDetails({ game, onClose, collections }: { game: LibraryItem; onClos
           <div className="gd-cover"><Thumb src={art(g, 'cover')} alt={g.name} letter fallbackIcon="gamepad-2" /></div>
           <div className="gd-main">
             <div className="gd-actions">
-              <Button variant="primary" size="lg" icon="play" onClick={() => invoke('library:open', { itemId: g.id })}>Play</Button>
+              <PlayButton g={g} state={state} size="lg" />
               <IconButton icon="heart" label={g.favorite ? 'Remove from favourites' : 'Add to favourites'} active={g.favorite} onClick={() => invoke('library:setFavorite', { itemId: g.id, favorite: !g.favorite })} />
               <IconButton icon="tag" label="Add to collection" onClick={(e) => setCollMenu(e.currentTarget)} />
               <IconButton icon="folder-open" label="Show install folder" onClick={() => invoke('library:reveal', { itemId: g.id })} />
@@ -276,7 +304,8 @@ function GameDetails({ game, onClose, collections }: { game: LibraryItem; onClos
                 if (name?.trim()) invoke('games:update', { itemId: g.id, name: name.trim() });
               }}>Rename</Button>
             </div>
-            {steam && <p className="gd-note">Artwork and details come from your local Steam installation{g.meta.coverPath ? '' : ' and Steam’s public image CDN'}. Launching goes through the Steam client.</p>}
+            {steam && <p className="gd-note">Artwork and details come from your local Steam installation{g.meta.coverPath ? '' : ' and Steam’s public image CDN'}. JESTA starts the game directly; Steam runs in the background because its games need it to sign in.</p>}
+            {g.source === 'epic' && <p className="gd-note">Found in your Epic Games installs. JESTA starts the game directly; the Epic launcher runs in the background because Epic games need it to sign in.</p>}
           </div>
         </div>
       </div>

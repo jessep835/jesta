@@ -369,6 +369,10 @@ function GamesSection() {
   const [enabled] = useSetting('games.steamEnabled');
   return (
     <>
+      <Group title="Other launchers">
+        <BoolRow k="games.epicEnabled" title="Find Epic Games games" desc="Reads the Epic Games launcher’s install records and artwork cache. JESTA never signs in to Epic." />
+        <BoolRow k="games.gogEnabled" title="Find GOG games" desc="Reads the install records GOG Galaxy leaves in Windows." />
+      </Group>
       <Group title="Steam">
         <BoolRow k="games.steamEnabled" title="Find Steam games" desc="Reads Steam’s local library files to list installed games. JESTA never signs in to Steam." />
         {enabled && (

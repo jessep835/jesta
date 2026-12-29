@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { dirname, extname } from 'node:path';
 import type { LibraryItem } from '../shared/types';
 import { isValidAumid } from './services/apps';
+import { epicLaunchUrl } from './services/launchers';
 
 /** Split a launch-argument string respecting double quotes. No shell expansion is performed. */
 export function splitArgs(input: string): string[] {
@@ -32,6 +33,13 @@ export function splitArgs(input: string): string[] {
   return out;
 }
 
+/** Start a program with an argument array (never through a shell) and let it outlive JESTA. */
+function spawnDetached(exe: string, args: string[], cwd: string): void {
+  const child = spawn(exe, args, { cwd, detached: true, stdio: 'ignore', windowsHide: false, shell: false });
+  child.on('error', () => undefined);
+  child.unref();
+}
+
 export interface LaunchResult { ok: boolean; error?: string; openInBrowser?: string }
 
 export async function launchItem(item: LibraryItem): Promise<LaunchResult> {
@@ -41,7 +49,30 @@ export async function launchItem(item: LibraryItem): Promise<LaunchResult> {
     if (item.kind === 'game' && item.source === 'steam') {
       const appId = String(item.meta.appId ?? '');
       if (!/^\d+$/.test(appId)) return { ok: false, error: 'Invalid Steam app id' };
-      await shell.openExternal(`steam://rungameid/${appId}`);
+      // `-applaunch` starts the game straight away, and `-silent` keeps Steam's own window
+      // hidden while it signs in in the background (Steam must run for its games' DRM).
+      const steamExe = typeof item.meta.steamExe === 'string' ? item.meta.steamExe : '';
+      if (steamExe && /steam\.exe$/i.test(steamExe) && existsSync(steamExe)) {
+        spawnDetached(steamExe, ['-silent', '-applaunch', appId], dirname(steamExe));
+      } else {
+        await shell.openExternal(`steam://rungameid/${appId}`);
+      }
+      return { ok: true };
+    }
+
+    if (item.kind === 'game' && item.source === 'epic') {
+      // Epic games need the Epic launcher running for sign-in; `silent=true` keeps its window closed.
+      const url = epicLaunchUrl(item.meta);
+      if (!url) return { ok: false, error: 'Invalid Epic Games id' };
+      await shell.openExternal(url);
+      return { ok: true };
+    }
+
+    if (item.kind === 'game' && item.source === 'gog') {
+      const exe = typeof item.meta.exePath === 'string' ? item.meta.exePath : item.path;
+      if (!existsSync(exe) || extname(exe).toLowerCase() !== '.exe') return { ok: false, error: 'The game’s program file is missing. Reinstall it in GOG Galaxy.' };
+      const cwd = typeof item.meta.workingDir === 'string' && existsSync(item.meta.workingDir) ? item.meta.workingDir : dirname(exe);
+      spawnDetached(exe, splitArgs(String(item.meta.launchArgs ?? '')), cwd);
       return { ok: true };
     }
 
@@ -57,9 +88,7 @@ export async function launchItem(item: LibraryItem): Promise<LaunchResult> {
     const args = typeof item.meta.args === 'string' ? item.meta.args.trim() : '';
     const ext = extname(item.path).toLowerCase();
     if (args && ext === '.exe') {
-      const child = spawn(item.path, splitArgs(args), { cwd: dirname(item.path), detached: true, stdio: 'ignore', windowsHide: false, shell: false });
-      child.on('error', () => undefined);
-      child.unref();
+      spawnDetached(item.path, splitArgs(args), dirname(item.path));
       return { ok: true };
     }
     const err = await shell.openPath(item.path);

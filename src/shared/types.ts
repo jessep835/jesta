@@ -46,6 +46,8 @@ export interface Settings {
   'library.excludePatterns': string[];
   'games.layout': 'grid' | 'list';
   'games.steamEnabled': boolean;
+  'games.epicEnabled': boolean;
+  'games.gogEnabled': boolean;
   'media.volume': number;
   'media.resume': boolean;
   'downloads.directory': string;
@@ -213,7 +215,7 @@ export interface GameMeta {
 export interface LibraryItem {
   id: number;
   kind: ItemKind;
-  source: 'startmenu' | 'uwp' | 'steam' | 'manual' | 'index';
+  source: 'startmenu' | 'uwp' | 'steam' | 'epic' | 'gog' | 'manual' | 'index';
   name: string;
   path: string;
   ext: string;
@@ -287,6 +289,24 @@ export interface Track {
   favorite: boolean;
   playCount: number;
   lastPlayed: number;
+  /** Set for streamed music (not in the local library). Such tracks have negative ids. */
+  remote?: RemoteSource;
+}
+
+export type GameState = 'launching' | 'running';
+
+export type StreamProvider = 'audius' | 'radio';
+
+export interface RemoteSource {
+  provider: StreamProvider;
+  sourceId: string;
+  streamUrl: string;
+  artUrl: string | null;
+  /** Live radio: no duration, no seeking. */
+  live: boolean;
+  pageUrl: string | null;
+  /** Extra line shown under the title (station country and tags, play counts). */
+  detail: string;
 }
 
 export interface Album { key: string; name: string; artist: string; year: number; artKey: string | null; trackCount: number; duration: number }

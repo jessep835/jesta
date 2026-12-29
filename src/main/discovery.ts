@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import type { AppContext } from './context';
 import { scanPackagedApps, scanStartMenu, startMenuDirs } from './services/apps';
 import { candidateSteamPaths, scanSteam, type SteamScan } from './services/steam';
+import { gameExecutables, parseGogRegistry, scanEpic, type LauncherGame } from './services/launchers';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -58,6 +59,46 @@ export function steamStatus(ctx: AppContext) {
 }
 
 export async function discoverGames(ctx: AppContext): Promise<number> {
+  const others = await discoverLauncherGames(ctx);
+  return others + (await discoverSteamGames(ctx));
+}
+
+function readGogRegistry(): Promise<string> {
+  return new Promise((resolve) => {
+    execFile('reg.exe', ['query', 'HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games', '/s'], { windowsHide: true, timeout: 8000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => resolve(err ? '' : stdout));
+  });
+}
+
+/** Epic Games and GOG Galaxy installs, from each launcher's own records. */
+async function discoverLauncherGames(ctx: AppContext): Promise<number> {
+  const found: LauncherGame[] = [];
+  const epicOn = ctx.settings.get('games.epicEnabled');
+  const gogOn = ctx.settings.get('games.gogEnabled');
+  if (epicOn) found.push(...scanEpic(process.env.ProgramData ?? 'C:\\ProgramData'));
+  if (gogOn) {
+    for (const g of parseGogRegistry(await readGogRegistry())) {
+      if (!g.exePath || !existsSync(g.exePath)) continue;
+      found.push({ ...g, processNames: gameExecutables(g.installDir, [g.exePath]) });
+    }
+  }
+  const seen = { epic: new Set<string>(), gog: new Set<string>() };
+  ctx.db.tx(() => {
+    for (const g of found) {
+      seen[g.source].add(g.uid);
+      ctx.library.upsert({
+        uid: g.uid, kind: 'game', source: g.source, name: g.name, path: g.exePath ?? g.installDir, size: g.sizeOnDisk,
+        meta: { ...g.meta, installDir: g.installDir, exePath: g.exePath, processNames: g.processNames, installed: true, sizeOnDisk: g.sizeOnDisk },
+      });
+    }
+  });
+  // Only forget a launcher's games when we actually looked at that launcher.
+  if (epicOn) ctx.library.pruneSource('epic', 'game', seen.epic);
+  if (gogOn) ctx.library.pruneSource('gog', 'game', seen.gog);
+  ctx.search.invalidate();
+  return found.length;
+}
+
+async function discoverSteamGames(ctx: AppContext): Promise<number> {
   if (!ctx.settings.get('games.steamEnabled')) return 0;
   const reg = await readSteamRegistry();
   const steamPath = candidateSteamPaths(reg).find((p) => existsSync(join(p, 'steamapps')));
@@ -86,6 +127,7 @@ export async function discoverGames(ctx: AppContext): Promise<number> {
           meta: {
             appId: g.appId, library: g.library, installDir: g.installDir, sizeOnDisk: g.sizeOnDisk, lastUpdated: g.lastUpdated, lastPlayed: g.lastPlayed,
             playtimeMinutes: g.playtimeMinutes, installed: g.installed, coverPath: g.coverPath, heroPath: g.heroPath, logoPath: g.logoPath, headerPath: g.headerPath,
+            steamExe: join(steamPath, 'steam.exe'),
           },
         });
       }

@@ -7,7 +7,7 @@ import { id, rowId, v, type Infer } from './validate';
 import type {
   AppInfo, Album, Artist, Bookmark, Collection, Download, ExtensionInfo, HistoryEntry, IndexProgress, IndexRoot,
   LibraryItem, LibraryPage, LibraryStats, Pin, PlaybackState, Playlist, SearchResponse, Settings, SitePermission,
-  Track, Workspace, WindowTabsState, FindResult, PermissionPrompt, ToastMessage, Surface, UpdateStatus,
+  Track, Workspace, WindowTabsState, FindResult, PermissionPrompt, ToastMessage, Surface, UpdateStatus, GameState,
 } from './types';
 
 const url = () => v.string({ max: 32768 });
@@ -141,6 +141,7 @@ export const requests = {
   // apps & games
   'apps:refresh': v.void(),
   'games:list': v.void(),
+  'games:activity': v.void(),
   'games:refresh': v.void(),
   'games:addManual': v.object({ name: text(256), path: path(), args: v.optional(text(2048)) }),
   'games:update': v.object({ itemId: rowId(), name: v.optional(text(256)), args: v.optional(text(2048)), pickCover: v.optional(v.boolean()), clearCover: v.optional(v.boolean()) }),
@@ -159,6 +160,13 @@ export const requests = {
   'media:setFavorite': v.object({ trackId: rowId(), favorite: v.boolean() }),
   'media:recordPlay': v.object({ trackId: rowId() }),
   'media:getPlayback': v.void(),
+  'music:trending': v.object({ genre: v.optional(text(60)) }),
+  'music:search': v.object({ query: v.string({ min: 1, max: 120 }) }),
+  'radio:top': v.void(),
+  'radio:search': v.object({ query: v.optional(text(120)), tag: v.optional(text(60)), countryCode: v.optional(v.string({ pattern: /^[A-Z]{2}$/ })) }),
+  'radio:played': v.object({ stationId: v.string({ max: 64, pattern: /^[0-9a-f-]+$/i }) }),
+  'music:saved': v.void(),
+  'music:setSaved': v.object({ trackId: v.number({ int: true, max: -1 }), saved: v.boolean() }),
   'media:savePlayback': v.object({ queue: v.array(rowId(), { max: 20000 }), index: v.number({ int: true, min: -1 }), position: v.number({ min: 0 }), shuffle: v.boolean(), repeat: v.enum(['off', 'all', 'one'] as const), volume: v.number({ min: 0, max: 1 }) }),
   'media:reveal': v.object({ trackId: rowId() }),
 
@@ -288,6 +296,7 @@ export interface Responses {
   'collections:removeItem': void;
   'apps:refresh': number;
   'games:list': LibraryItem[];
+  'games:activity': Record<number, GameState>;
   'games:refresh': number;
   'games:addManual': LibraryItem;
   'games:update': void;
@@ -304,6 +313,13 @@ export interface Responses {
   'media:setFavorite': void;
   'media:recordPlay': void;
   'media:getPlayback': PlaybackState | null;
+  'music:trending': Track[];
+  'music:search': Track[];
+  'radio:top': Track[];
+  'radio:search': Track[];
+  'radio:played': void;
+  'music:saved': Track[];
+  'music:setSaved': void;
   'media:savePlayback': void;
   'media:reveal': void;
   'permissions:respond': void;
@@ -338,6 +354,8 @@ export interface Events {
   'window:fullscreen': { fullscreen: boolean };
   'window:maximized': { maximized: boolean };
   'updates:status': UpdateStatus;
+  'music:savedChanged': void;
+  'games:activity': Record<number, GameState>;
 }
 export type EventName = keyof Events;
 
@@ -345,7 +363,7 @@ export const eventNames: EventName[] = [
   'tabs:state', 'settings:changed', 'workspaces:changed', 'pins:changed', 'bookmarks:changed', 'history:changed',
   'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt',
   'shortcut', 'toast', 'surface', 'media:control', 'window:fullscreen', 'window:maximized',
-  'updates:status',
+  'updates:status', 'music:savedChanged', 'games:activity',
 ];
 
 export const channels = Object.keys(requests) as Channel[];

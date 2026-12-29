@@ -9,21 +9,25 @@ import { VirtualGrid } from '../components/Virtual';
 import { formatDuration } from '@shared/defaults';
 import type { Album, Artist, IndexProgress, Playlist, Track } from '@shared/types';
 import { ScanBanner } from './Library';
+import { DiscoverView, RadioView, SavedView, ServicesView } from './MediaStreams';
 import './media.css';
 
-type View = { kind: 'songs' } | { kind: 'albums' } | { kind: 'artists' } | { kind: 'favorites' } | { kind: 'recent' } | { kind: 'queue' } | { kind: 'album'; album: Album } | { kind: 'artist'; artist: string } | { kind: 'playlist'; playlist: Playlist };
+type View = { kind: 'discover' } | { kind: 'radio' } | { kind: 'saved' } | { kind: 'services' } | { kind: 'songs' } | { kind: 'albums' } | { kind: 'artists' } | { kind: 'favorites' } | { kind: 'recent' } | { kind: 'queue' } | { kind: 'album'; album: Album } | { kind: 'artist'; artist: string } | { kind: 'playlist'; playlist: Playlist };
 
 const artUrl = (key: string | null) => (key ? `jesta-media://art/${key}` : null);
+const trackArt = (t: Track) => t.remote?.artUrl ?? artUrl(t.artKey);
 const longDuration = (sec: number) => {
   const m = Math.round(sec / 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 };
 
 export default function Media() {
-  const [view, setView] = useState<View>({ kind: 'songs' });
+  const [chosen, setView] = useState<View | null>(null);
   const { data: playlists = [] } = useLive(() => invoke('media:playlists'), ['media:changed']);
-  const { data: roots = [] } = useLive(() => invoke('library:roots'), ['library:changed', 'library:progress', 'media:changed']);
-  const mediaRoots = roots.filter((r) => r.kind === 'media');
+  const { data: roots } = useLive(() => invoke('library:roots'), ['library:changed', 'library:progress', 'media:changed']);
+  const mediaRoots = (roots ?? []).filter((r) => r.kind === 'media');
+  // Start on your own music when you have some, otherwise on Discover.
+  const view: View = chosen ?? (roots && !mediaRoots.length ? { kind: 'discover' } : { kind: 'songs' });
   const progress = useProgress();
   const [newMenu, setNewMenu] = useState<HTMLElement | null>(null);
 
@@ -37,6 +41,15 @@ export default function Media() {
   return (
     <div className="media">
       <nav className="media-nav" aria-label="Music">
+        <div className="media-nav-group">
+          {nav('Discover', 'compass', { kind: 'discover' })}
+          {nav('Radio', 'radio', { kind: 'radio' })}
+          {nav('Saved', 'heart', { kind: 'saved' })}
+          {nav('Services', 'globe', { kind: 'services' })}
+        </div>
+        <div className="media-nav-section">
+          <span>Your music</span>
+        </div>
         <div className="media-nav-group">
           {nav('Songs', 'music', { kind: 'songs' })}
           {nav('Albums', 'disc-3', { kind: 'albums' })}
@@ -82,16 +95,25 @@ export default function Media() {
       </nav>
       <div className="media-main">
         {progress.phase !== 'idle' && <div className="media-banner"><ScanBanner progress={progress} /></div>}
-        {!mediaRoots.length ? (
-          <EmptyState icon="music" title="Your music, played locally" body="Choose the folders that hold your music. JESTA reads tags and artwork from the files themselves; nothing leaves your computer.">
+        {view.kind === 'discover' ? (
+          <DiscoverView />
+        ) : view.kind === 'radio' ? (
+          <RadioView />
+        ) : view.kind === 'saved' ? (
+          <SavedView />
+        ) : view.kind === 'services' ? (
+          <ServicesView />
+        ) : view.kind === 'queue' ? (
+          <QueueView />
+        ) : !mediaRoots.length ? (
+          <EmptyState icon="music" title="Your own music files" body="If you have songs on this PC, choose the folders they're in. JESTA reads their tags and artwork, and nothing leaves your computer. No files? Discover and Radio stream music for free.">
             <Button variant="primary" icon="folder-plus" onClick={addMusicFolder}>Add music folder</Button>
+            <Button icon="compass" onClick={() => setView({ kind: 'discover' })}>Go to Discover</Button>
           </EmptyState>
         ) : view.kind === 'albums' ? (
           <AlbumGrid onOpen={(a) => setView({ kind: 'album', album: a })} />
         ) : view.kind === 'artists' ? (
           <ArtistList onOpen={(a) => setView({ kind: 'artist', artist: a })} />
-        ) : view.kind === 'queue' ? (
-          <QueueView />
         ) : (
           <TrackView key={JSON.stringify(view)} view={view} playlists={playlists} onBack={view.kind === 'album' ? () => setView({ kind: 'albums' }) : view.kind === 'artist' ? () => setView({ kind: 'artists' }) : undefined} onPlaylistGone={() => setView({ kind: 'songs' })} />
         )}
@@ -111,12 +133,12 @@ function NowPlayingBar({ onQueue }: { onQueue: () => void }) {
   return (
     <div className="np-bar">
       <div className="np-track">
-        <span className="np-art"><Thumb src={artUrl(t.artKey)} alt="" fallbackIcon="music" /></span>
+        <span className="np-art"><Thumb src={trackArt(t)} alt="" fallbackIcon={t.remote?.live ? 'radio' : 'music'} /></span>
         <div className="np-text">
           <strong className="ellipsis">{t.title}</strong>
           <span className="ellipsis">{t.artist || 'Unknown artist'}{t.album ? ` · ${t.album}` : ''}</span>
         </div>
-        <button className={`track-fav ${t.favorite ? 'is-on' : ''}`} aria-label={t.favorite ? 'Remove from favourites' : 'Add to favourites'} onClick={() => invoke('media:setFavorite', { trackId: t.id, favorite: !t.favorite }).then(() => usePlayer.setState({ current: { ...t, favorite: !t.favorite } }))}>
+        <button className={`track-fav ${t.favorite ? 'is-on' : ''}`} aria-label={t.favorite ? 'Remove from favourites' : 'Add to favourites'} onClick={() => (t.remote ? invoke('music:setSaved', { trackId: t.id, saved: !t.favorite }) : invoke('media:setFavorite', { trackId: t.id, favorite: !t.favorite })).then(() => usePlayer.setState({ current: { ...t, favorite: !t.favorite } }))}>
           <Icon name="heart" size={14} />
         </button>
       </div>
@@ -130,6 +152,9 @@ function NowPlayingBar({ onQueue }: { onQueue: () => void }) {
           <IconButton icon="skip-forward" label="Next" onClick={() => p.next(true)} />
           <IconButton icon={p.repeat === 'one' ? 'repeat-1' : 'repeat'} label={p.repeat === 'off' ? 'Repeat off' : p.repeat === 'all' ? 'Repeat all' : 'Repeat one'} active={p.repeat !== 'off'} size="sm" onClick={p.cycleRepeat} />
         </div>
+        {t.remote?.live ? (
+          <div className="np-seek np-live"><span className="stream-live">LIVE</span><span className="ellipsis">{t.remote.detail || 'Internet radio'}</span></div>
+        ) : (
         <div className="np-seek">
           <span className="tnum">{formatDuration(pos)}</span>
           <input
@@ -153,6 +178,7 @@ function NowPlayingBar({ onQueue }: { onQueue: () => void }) {
           />
           <span className="tnum">{formatDuration(dur)}</span>
         </div>
+        )}
         {p.error && <span className="np-error ellipsis">{p.error}</span>}
       </div>
       <div className="np-right">
@@ -429,9 +455,11 @@ function QueueView() {
   const pos = usePlayer((s) => s.pos);
   const current = usePlayer((s) => s.current);
   const playing = usePlayer((s) => s.playing);
-  const [tracks, setTracks] = useState<Map<number, Track>>(new Map());
+  const known = usePlayer((s) => s.tracks);
+  const [fetched, setTracks] = useState<Map<number, Track>>(new Map());
+  const tracks = useMemo(() => new Map([...known, ...fetched]), [known, fetched]);
   useEffect(() => {
-    const missing = queue.filter((id) => !tracks.has(id));
+    const missing = queue.filter((id) => id > 0 && !tracks.has(id));
     if (!missing.length) return;
     invoke('media:tracks', { ids: missing.slice(0, 20000) }).then((ts) => setTracks((m) => {
       const n = new Map(m);
@@ -457,10 +485,10 @@ function QueueView() {
           <>
             <h3 className="queue-label">Now playing</h3>
             <div className="queue-now">
-              <span className="queue-now-art"><Thumb src={artUrl(current.artKey)} alt="" fallbackIcon="music" /></span>
+              <span className="queue-now-art"><Thumb src={trackArt(current)} alt="" fallbackIcon="music" /></span>
               <div className="queue-now-text">
                 <strong className="ellipsis">{current.title}</strong>
-                <span className="ellipsis">{current.artist} · {current.album}</span>
+                <span className="ellipsis">{[current.artist, current.album].filter(Boolean).join(' · ')}</span>
               </div>
               <IconButton icon={playing ? 'pause' : 'play'} label={playing ? 'Pause' : 'Play'} onClick={() => usePlayer.getState().toggle()} />
             </div>

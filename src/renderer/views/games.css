@@ -324,3 +324,27 @@
   color: var(--text-3);
   line-height: 1.5;
 }
+
+/* Launch state from JESTA */
+.game-card-state {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  top: calc((100% - 44px) - 40px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-on-accent);
+  background: var(--accent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.game-card-state.is-running {
+  color: #fff;
+  background: #2f8f57;
+}
+.play-running:disabled {
+  opacity: 1;
+  color: #4cc27f;
+  border-color: rgb(76 194 127 / 0.45);
+}

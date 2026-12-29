@@ -34,6 +34,8 @@ const VALIDATORS: { [K in SettingKey]: Validator } = {
   'library.excludePatterns': isStrArr,
   'games.layout': oneOf('grid', 'list'),
   'games.steamEnabled': isBool,
+  'games.epicEnabled': isBool,
+  'games.gogEnabled': isBool,
   'media.volume': isNum(0, 1),
   'media.resume': isBool,
   'downloads.directory': (v) => isStr(v) && (v as string).length < 4096,

@@ -58,8 +58,11 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       const s = get();
-      const qi = s.order[s.pos] ?? -1;
-      invoke('media:savePlayback', { queue: s.queue.slice(0, 20000), index: qi, position: audio.currentTime || 0, shuffle: s.shuffle, repeat: s.repeat, volume: s.volume }).catch(() => undefined);
+      // Only library tracks are restored after a restart; streams are fetched fresh each time.
+      const curId = s.queue[s.order[s.pos] ?? -1];
+      const local = s.queue.filter((id) => id > 0).slice(0, 20000);
+      const index = curId !== undefined && curId > 0 ? local.indexOf(curId) : -1;
+      invoke('media:savePlayback', { queue: local, index, position: index >= 0 ? audio.currentTime || 0 : 0, shuffle: s.shuffle, repeat: s.repeat, volume: s.volume }).catch(() => undefined);
     }, 800);
   };
 
@@ -74,7 +77,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       return;
     }
     let track = s.tracks.get(id);
-    if (!track) {
+    if (!track && id > 0) {
       const [t] = await invoke('media:tracks', { ids: [id] });
       if (t) {
         track = t;
@@ -87,8 +90,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
     }
     playRecorded = false;
     set({ current: track, error: null, position: startAt, duration: track.duration || 0, buffering: autoplay });
-    audio.src = `jesta-media://track/${track.id}`;
-    audio.currentTime = startAt;
+    audio.src = track.remote ? track.remote.streamUrl : `jesta-media://track/${track.id}`;
+    if (!track.remote?.live) audio.currentTime = startAt;
+    if (track.remote?.provider === 'radio') invoke('radio:played', { stationId: track.remote.sourceId }).catch(() => undefined);
     updateSession(track);
     if (autoplay) await audio.play().catch((e) => set({ error: String(e?.message ?? e), playing: false, buffering: false }));
     save();
@@ -107,15 +111,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
   });
   audio.addEventListener('playing', () => set({ buffering: false }));
   audio.addEventListener('waiting', () => set({ buffering: true }));
-  audio.addEventListener('loadedmetadata', () => set({ duration: audio.duration || get().current?.duration || 0 }));
+  audio.addEventListener('loadedmetadata', () => set({ duration: Number.isFinite(audio.duration) ? audio.duration : get().current?.duration || 0 }));
   audio.addEventListener('timeupdate', () => {
     set({ position: audio.currentTime });
     const cur = get().current;
-    if (cur && !playRecorded && audio.currentTime > Math.min(15, (audio.duration || 30) / 2)) {
+    if (cur && cur.id > 0 && !playRecorded && audio.currentTime > Math.min(15, (audio.duration || 30) / 2)) {
       playRecorded = true;
       invoke('media:recordPlay', { trackId: cur.id }).catch(() => undefined);
     }
-    if ('mediaSession' in navigator && audio.duration) {
+    if ('mediaSession' in navigator && Number.isFinite(audio.duration) && audio.duration > 0) {
       try {
         navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: 1 });
       } catch {
@@ -131,7 +135,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
   });
   audio.addEventListener('error', () => {
     const cur = get().current;
-    set({ error: cur ? `Can’t play “${cur.title}” — the file may be missing or in an unsupported format.` : 'Playback error', playing: false, buffering: false });
+    const why = cur?.remote ? (cur.remote.live ? 'the station may be offline' : 'the stream is unavailable right now') : 'the file may be missing or in an unsupported format';
+    set({ error: cur ? `Can’t play “${cur.title}” — ${why}.` : 'Playback error', playing: false, buffering: false });
   });
 
   const updateSession = (t: Track) => {
@@ -140,7 +145,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       title: t.title,
       artist: t.artist,
       album: t.album,
-      artwork: t.artKey ? [{ src: `jesta-media://art/${t.artKey}`, sizes: '512x512' }] : [],
+      artwork: t.remote?.artUrl ? [{ src: t.remote.artUrl, sizes: '480x480' }] : t.artKey ? [{ src: `jesta-media://art/${t.artKey}`, sizes: '512x512' }] : [],
     });
   };
   if ('mediaSession' in navigator) {
@@ -199,8 +204,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
         if (s.queue.length) load(true, s.position);
         return;
       }
-      if (audio.paused) audio.play().catch(() => undefined);
-      else audio.pause();
+      if (audio.paused) {
+        // A paused live stream would resume from stale buffered audio; reconnect instead.
+        if (s.current.remote?.live) {
+          audio.src = s.current.remote.streamUrl;
+        }
+        audio.play().catch(() => undefined);
+      } else audio.pause();
     },
     next(manual = true) {
       const s = get();
@@ -224,7 +234,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       load(true);
     },
     seek(sec) {
-      if (!Number.isFinite(sec)) return;
+      if (!Number.isFinite(sec) || get().current?.remote?.live) return;
       audio.currentTime = Math.max(0, Math.min(sec, audio.duration || sec));
       set({ position: audio.currentTime });
       save();

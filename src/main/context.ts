@@ -1,5 +1,7 @@
 // The application context: every long-lived service, created once at startup.
 
+import type { StreamingService } from './services/streaming';
+import type { GameActivity } from './services/game-activity';
 import type { Session } from 'electron';
 import type { Database } from './db/database';
 import type { SettingsStore } from './services/settings';
@@ -22,6 +24,8 @@ export interface AppContext {
   history: HistoryStore;
   library: LibraryStore;
   media: MediaStore;
+  streaming: StreamingService;
+  games: GameActivity;
   search: SearchService;
   indexer: Indexer;
   paths: { userData: string; cache: string; art: string; icons: string; thumbs: string; covers: string };

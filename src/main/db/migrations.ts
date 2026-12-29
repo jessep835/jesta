@@ -203,4 +203,17 @@ CREATE TABLE search_picks (query_prefix TEXT NOT NULL, result_id TEXT NOT NULL, 
 CREATE TABLE extensions (id TEXT PRIMARY KEY, path TEXT NOT NULL, name TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1);
 `,
   },
+  {
+    version: 2,
+    name: 'saved streams and game launches',
+    sql: `
+CREATE TABLE saved_streams (
+  provider TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  added_at INTEGER NOT NULL,
+  PRIMARY KEY (provider, source_id)
+);
+`,
+  },
 ];

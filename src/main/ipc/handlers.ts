@@ -3,6 +3,7 @@
 import { app, clipboard, dialog, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
+import type { Track } from '../../shared/types';
 import type { AppContext } from '../context';
 import type { IpcRouter } from './router';
 import type { JestaWindow } from '../window';
@@ -352,7 +353,7 @@ export function registerHandlers(d: HandlerDeps): void {
     ctx.library.recordUse(item.id);
     ctx.search.invalidate();
     ctx.broadcast('library:changed', { kinds: [item.kind] });
-    if (item.kind === 'game') toast('info', `Launching ${item.name}`, item.source === 'steam' ? 'Starting through Steam' : undefined);
+    if (item.kind === 'game') ctx.games.started(item);
     return true;
   };
 
@@ -476,6 +477,7 @@ export function registerHandlers(d: HandlerDeps): void {
     }
     libChanged(['game']);
   });
+  router.handle('games:activity', () => ctx.games.states());
   router.handle('games:steamStatus', () => steamStatus(ctx));
 
   // ── media ───────────────────────────────────────────────────────────
@@ -652,4 +654,33 @@ export function registerHandlers(d: HandlerDeps): void {
     Menu.buildFromTemplate(items).popup({ window: w.win, x: Math.round(r.x), y: Math.round(r.y) });
   });
 
+  // ── streamed music ─────────────────────────────────────────────────
+  // Tracks the renderer may act on are looked up here, never taken from the renderer.
+  const seen = new Map<number, Track>();
+  const remember = (ts: Track[]) => {
+    const saved = ctx.streaming.savedIds();
+    for (const t of ts) {
+      seen.set(t.id, t);
+      t.favorite = saved.has(t.id);
+    }
+    while (seen.size > 5000) seen.delete(seen.keys().next().value as number);
+    return ts;
+  };
+  const friendly = (e: unknown): never => {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new Error(/fetch failed|timeout|aborted|ENOTFOUND|ECONN/i.test(msg) ? 'Couldn’t reach the music service. Check your internet connection.' : msg);
+  };
+  router.handle('music:trending', (r) => ctx.streaming.trending(r.genre).then(remember, friendly));
+  router.handle('music:search', (r) => ctx.streaming.searchTracks(r.query).then(remember, friendly));
+  router.handle('radio:top', () => ctx.streaming.topStations().then(remember, friendly));
+  router.handle('radio:search', (r) => ctx.streaming.searchStations(r).then(remember, friendly));
+  router.handle('radio:played', (r) => ctx.streaming.reportStationPlay(r.stationId));
+  router.handle('music:saved', () => remember(ctx.streaming.saved()));
+  router.handle('music:setSaved', (r) => {
+    const t = seen.get(r.trackId) ?? ctx.streaming.saved().find((x) => x.id === r.trackId);
+    if (!t) throw new Error('That track is no longer available.');
+    ctx.streaming.setSaved(t, r.saved);
+    t.favorite = r.saved;
+    ctx.broadcast('music:savedChanged', undefined);
+  });
 }

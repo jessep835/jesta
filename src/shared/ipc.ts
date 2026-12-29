@@ -80,6 +80,7 @@ export const requests = {
 
   // pins
   'pins:list': v.object({ scope: text(64) }),
+  'pins:setAutostart': v.object({ pinId: v.string({ min: 1, max: 64 }), on: v.boolean() }),
   'pins:add': v.object({ scope: text(64), kind: pinKind, target: v.string({ max: 32768 }), title: text(256), icon: v.optional(v.nullable(v.string({ max: 200000 }))) }),
   'pins:remove': v.object({ pinId: id() }),
   'pins:reorder': v.object({ scope: text(64), ids: v.array(id(), { max: 500 }) }),
@@ -125,6 +126,7 @@ export const requests = {
   'search:webSuggest': v.object({ text: text(512) }),
   'adblock:setAllowed': v.object({ site: v.string({ min: 1, max: 253 }), allowed: v.boolean() }),
   'adblock:status': v.void(),
+  'drm:status': v.void(),
   'adblock:refresh': v.void(),
   'tabs:allowHttp': v.object({ tabId: v.string({ max: 64 }) }),
 
@@ -257,6 +259,7 @@ export interface Responses {
   'tabs:siteInfo': SiteInfo | null;
   'adblock:setAllowed': void;
   'adblock:status': AdblockStatus;
+  'drm:status': { supported: boolean; state: 'off' | 'installing' | 'ready' | 'error'; version: string | null; error: string | null };
   'adblock:refresh': AdblockStatus;
   'groups:create': string;
   'groups:update': void;
@@ -271,6 +274,7 @@ export interface Responses {
   'workspaces:reorder': void;
   'pins:list': Pin[];
   'pins:add': Pin;
+  'pins:setAutostart': void;
   'pins:remove': void;
   'pins:reorder': void;
   'pins:rename': void;
@@ -385,6 +389,7 @@ export interface Events {
   'permission:prompt': PermissionPrompt;
   'passwords:offer': PasswordOffer;
   'passwords:changed': void;
+  'drm:changed': void;
   'shortcut': { action: string };
   'toast': ToastMessage;
   'surface': { surface: Surface };
@@ -399,7 +404,7 @@ export type EventName = keyof Events;
 
 export const eventNames: EventName[] = [
   'tabs:state', 'settings:changed', 'workspaces:changed', 'pins:changed', 'bookmarks:changed', 'history:changed',
-  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed',
+  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed', 'drm:changed',
   'shortcut', 'toast', 'surface', 'media:control', 'window:fullscreen', 'window:maximized',
   'updates:status', 'music:savedChanged', 'games:activity',
 ];

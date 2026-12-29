@@ -5,7 +5,8 @@ import { useLive } from '../lib/hooks';
 import { openPin } from '../lib/pins';
 import { createWorkspaceInteractive } from '../lib/actions';
 import { Icon, WORKSPACE_ICONS } from '../components/Icon';
-import { Button, Dialog, EmptyState, IconButton, Switch, TextField, useContextMenu } from '../components/ui';
+import { Button, Dialog, EmptyState, IconButton, Select, Switch, TextField, useContextMenu } from '../components/ui';
+import { AddPinDialog } from './Home';
 import { PinGlyph } from '../shell/Sidebar';
 import { WORKSPACE_COLORS, relativeTime } from '@shared/defaults';
 import type { HomeConfig, Workspace } from '@shared/types';
@@ -139,6 +140,50 @@ function WorkspaceCard({ w, active, onEdit, dragging, over, dragProps }: { w: Wo
   );
 }
 
+const KIND_ICON: Record<string, string> = { app: 'app-window', game: 'gamepad-2', file: 'file', folder: 'folder', media: 'music' };
+
+/** What this workspace opens by itself: apps, games, files, folders and one piece of music. */
+function AutostartEditor({ workspaceId }: { workspaceId: string }) {
+  const { data: pins = [] } = useLive(() => invoke('pins:list', { scope: workspaceId }), ['pins:changed'], [workspaceId]);
+  const { data: saved = [] } = useLive(() => invoke('music:saved'), ['media:changed']);
+  const { data: playlists = [] } = useLive(() => invoke('media:playlists'), ['media:changed']);
+  const [adding, setAdding] = useState(false);
+  const items = pins.filter((p) => p.kind !== 'web' && p.kind !== 'workspace' && p.kind !== 'media');
+  const music = pins.find((p) => p.kind === 'media' && p.autostart);
+  const musicOptions = [
+    { value: '', label: 'Nothing' },
+    ...playlists.map((p) => ({ value: `playlist:${p.id}`, label: `Playlist: ${p.name}` })),
+    ...saved.filter((t) => t.remote).map((t) => ({ value: `saved:${t.remote!.provider}:${t.remote!.sourceId}`, label: `${t.remote!.live ? 'Radio' : 'Track'}: ${t.title}` })),
+  ];
+  const setMusic = async (target: string) => {
+    for (const p of pins.filter((x) => x.kind === 'media' && x.autostart)) await invoke('pins:setAutostart', { pinId: p.id, on: false });
+    if (!target) return;
+    const label = musicOptions.find((o) => o.value === target)?.label.replace(/^[A-Za-z]+: /, '') ?? 'Music';
+    const pin = await invoke('pins:add', { scope: workspaceId, kind: 'media', target, title: label, icon: null });
+    await invoke('pins:setAutostart', { pinId: pin.id, on: true });
+  };
+  return (
+    <div>
+      <span className="field-label">Opens by itself</span>
+      <p className="field-hint">The first time you switch to this workspace each session, JESTA opens these for you. Its tabs always come back.</p>
+      <div className="ws-auto">
+        {items.map((p) => (
+          <div key={p.id} className="ws-opt">
+            <span className="ws-auto-name"><Icon name={KIND_ICON[p.kind] ?? 'pin'} size={14} /> <span className="ellipsis">{p.title}</span></span>
+            <Switch checked={p.autostart} onChange={(on) => invoke('pins:setAutostart', { pinId: p.id, on })} label={`Open ${p.title} automatically`} />
+          </div>
+        ))}
+        <div className="ws-opt">
+          <span className="ws-auto-name"><Icon name="music" size={14} /> Play</span>
+          <Select value={music?.target ?? ''} options={musicOptions.some((o) => o.value === music?.target) || !music ? musicOptions : [...musicOptions, { value: music.target, label: music.title }]} onChange={(v) => void setMusic(v)} width={220} />
+        </div>
+      </div>
+      <Button size="sm" icon="plus" variant="subtle" onClick={() => setAdding(true)}>Add app, game or file</Button>
+      {adding && <AddPinDialog scope={workspaceId} onClose={() => setAdding(false)} />}
+    </div>
+  );
+}
+
 function EditWorkspace({ w, onClose }: { w: Workspace; onClose: () => void }) {
   const [name, setName] = useState(w.name);
   const [color, setColor] = useState(w.color);
@@ -179,6 +224,7 @@ function EditWorkspace({ w, onClose }: { w: Workspace; onClose: () => void }) {
             ))}
           </div>
         </div>
+        <AutostartEditor workspaceId={w.id} />
         <div>
           <div className="ws-home-head">
             <span className="field-label" style={{ margin: 0 }}>Custom Home for this workspace</span>

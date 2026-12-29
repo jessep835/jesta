@@ -22,8 +22,11 @@ const visible = (el: HTMLElement) => {
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
 };
 const passwordFields = () => [...document.querySelectorAll<HTMLInputElement>('input[type="password"]')].filter((el) => !el.disabled && !el.readOnly && visible(el));
-const isUserField = (el: Element): el is HTMLInputElement =>
-  el.tagName === 'INPUT' && ['text', 'email', 'tel', ''].includes(el.type) && (/user|email|login|account|phone/i.test(`${el.name} ${el.id} ${el.autocomplete} ${el.placeholder} ${el.getAttribute('aria-label') ?? ''}`) || el.autocomplete === 'username');
+const isUserField = (node: Element): node is HTMLInputElement => {
+  if (node.tagName !== 'INPUT') return false;
+  const el = node as HTMLInputElement;
+  return ['text', 'email', 'tel', ''].includes(el.type) && (/user|email|login|account|phone/i.test(`${el.name} ${el.id} ${el.autocomplete} ${el.placeholder} ${el.getAttribute('aria-label') ?? ''}`) || el.autocomplete === 'username');
+};
 
 /** The username input that goes with a password input: the closest text-like input before it. */
 function usernameFor(pw: HTMLInputElement): HTMLInputElement | null {

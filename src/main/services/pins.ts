@@ -14,6 +14,7 @@ export class PinStore {
       title: r.title as string,
       icon: (r.icon as string) ?? null,
       position: r.position as number,
+      autostart: !!r.autostart,
     }));
   }
 
@@ -27,6 +28,10 @@ export class PinStore {
     const id = newId('p');
     this.db.run('INSERT INTO pins(id, scope, kind, target, title, icon, position) VALUES (?,?,?,?,?,?,?)', id, scope, kind, target, title, icon, pos);
     return this.list(scope).find((p) => p.id === id)!;
+  }
+
+  setAutostart(id: string, on: boolean): void {
+    this.db.run('UPDATE pins SET autostart = ? WHERE id = ?', on ? 1 : 0, id);
   }
 
   scopeOf(id: string): string | null {

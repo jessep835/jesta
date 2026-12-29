@@ -61,6 +61,7 @@ const VALIDATORS: { [K in SettingKey]: Validator } = {
   'privacy.clearOnExit': isBool,
   'privacy.saveHistory': isBool,
   'privacy.blockAds': isBool,
+  'browser.protectedContent': isBool,
   'passwords.offerSave': isBool,
   'passwords.autofill': isBool,
   'privacy.adblockAllowlist': (v) => isStrArr(v) && (v as string[]).every((h) => /^[a-z0-9.-]{1,253}$/.test(h)),

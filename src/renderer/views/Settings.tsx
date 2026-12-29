@@ -217,6 +217,7 @@ function Browser() {
         <BoolRow k="browser.httpsOnly" title="HTTPS-only mode" desc="Always tries a secure connection first. If a site has none, JESTA asks before loading the insecure version. Your own computer and local network are left alone." />
         <ZoomRow />
         <AutoplayRow />
+        <DrmRow />
         <BoolRow k="browser.spellcheck" title="Check spelling as you type" desc="New tabs use this; open tabs pick it up when reloaded." />
       </Group>
       <Group title="Tabs and windows">
@@ -624,6 +625,13 @@ function Shortcuts() {
       })}
     </>
   );
+}
+
+function DrmRow() {
+  const { data: st } = useLive(() => invoke('drm:status'), ['drm:changed', 'settings:changed']);
+  const [on] = useSetting('browser.protectedContent');
+  const desc = !st ? '' : !st.supported ? 'This build of JESTA has no Widevine support.' : !on ? 'Netflix, Spotify, Disney+ and other DRM-protected sites won’t play.' : st.state === 'ready' ? `Lets Netflix, Spotify, Disney+ and others play. Widevine ${st.version ?? ''} is installed.` : st.state === 'installing' ? 'Downloading Google’s Widevine module (first run only)…' : st.state === 'error' ? `Widevine couldn’t be installed: ${st.error}` : '';
+  return <BoolRow k="browser.protectedContent" title="Play protected content" desc={desc} />;
 }
 
 // ── Privacy ───────────────────────────────────────────────────────────────

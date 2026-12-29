@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { runWorkspaceAutostart } from './lib/pins';
 import { invoke, on, isPrivateWindow } from './lib/api';
 import { runAction } from './lib/actions';
 import { useApp, accentHex, resolvedTheme } from './stores/app';
@@ -19,6 +20,13 @@ export function App() {
   const settings = useApp((s) => s.settings);
   const fullscreen = useApp((s) => s.fullscreen);
   const sidebarHidden = useApp((s) => s.sidebarHidden);
+
+  // Workspaces can open apps, files and music by themselves the first time they're shown.
+  const workspaceId = useApp((s) => s.tabs.workspaceId);
+  const setupDone = useApp((s) => s.settings['firstRun.completed']);
+  useEffect(() => {
+    if (!isPrivateWindow && setupDone && workspaceId) void runWorkspaceAutostart(workspaceId).catch(() => undefined);
+  }, [workspaceId, setupDone]);
 
   // ── bootstrap & event subscriptions ───────────────────────────────────
   useEffect(() => {

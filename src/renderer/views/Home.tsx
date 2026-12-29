@@ -264,7 +264,7 @@ function PinGrid({ pins, scope, onAdd }: { pins: Pin[]; scope: string; onAdd?: (
   );
 }
 
-function AddPinDialog({ scope, onClose }: { scope: string | null; onClose: () => void }) {
+export function AddPinDialog({ scope, onClose }: { scope: string | null; onClose: () => void }) {
   const [mode, setMode] = useState<'web' | 'library'>('web');
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');

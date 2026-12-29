@@ -17,6 +17,7 @@ import { newId } from '../services/ids';
 import { originOf } from '../../shared/omnibox';
 import { fetchSuggestions, searchUrlFor } from '../services/web-search';
 import { siteOf } from '../services/adblock';
+import { drmStatus } from '../services/drm';
 import { detectSources, readSource } from '../services/browser-import';
 import { categoryForExt } from '../../shared/defaults';
 import { v } from '../../shared/validate';
@@ -151,6 +152,7 @@ export function registerHandlers(d: HandlerDeps): void {
     return { enabled: ctx.adblock.enabled(), ready: ctx.adblock.ready, totalBlocked: ctx.adblock.stats.total, listsUpdated: existsSync(f) ? statSync(f).mtimeMs : null };
   };
   router.handle('adblock:status', () => adblockStatus());
+  router.handle('drm:status', () => drmStatus());
   router.handle('adblock:refresh', async () => {
     if (!(await ctx.adblock.refresh())) throw new Error('Couldn’t download the filter lists. Check your internet connection.');
     return adblockStatus();
@@ -211,9 +213,16 @@ export function registerHandlers(d: HandlerDeps): void {
   router.handle('pins:add', (r) => {
     if (r.kind === 'web' && !/^(https?|file):/i.test(r.target)) throw new Error('Pinned websites must be http(s) URLs');
     if (['app', 'game', 'file', 'folder'].includes(r.kind) && !ctx.library.get(Number(r.target))) throw new Error('Unknown library item');
+    if (r.kind === 'media' && !/^(track|playlist|album|saved):/.test(r.target)) throw new Error('Unknown music pin');
     const pin = ctx.pins.add(r.scope, r.kind, r.target, r.title, r.icon ?? null);
     ctx.broadcast('pins:changed', { scope: r.scope });
     return pin;
+  });
+  router.handle('pins:setAutostart', (r) => {
+    const scope = ctx.pins.scopeOf(r.pinId);
+    if (!scope || scope === 'home') throw new Error('Only workspace pins can open automatically');
+    ctx.pins.setAutostart(r.pinId, r.on);
+    ctx.broadcast('pins:changed', { scope });
   });
   router.handle('pins:remove', (r) => {
     const scope = ctx.pins.scopeOf(r.pinId);

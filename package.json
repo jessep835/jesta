@@ -38,7 +38,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
-    "electron": "45.8.2",
+    "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
@@ -66,6 +66,11 @@
       "package.json"
     ],
     "asar": true,
+    "electronVersion": "45.5.0+wvcus",
+    "electronDownload": {
+      "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
+    },
+    "afterPack": "scripts/vmp-sign.cjs",
     "win": {
       "target": [
         {

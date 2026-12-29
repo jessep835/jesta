@@ -15,6 +15,7 @@ import { StreamingService } from './services/streaming';
 import { GameActivity } from './services/game-activity';
 import { isLocalHost } from '../shared/omnibox';
 import { AdBlocker } from './services/adblock';
+import { startDrm } from './services/drm';
 import { PasswordStore } from './services/passwords';
 import { PasswordBridge } from './browser/password-bridge';
 import { SearchService } from './services/search';
@@ -222,10 +223,12 @@ async function main(): Promise<void> {
       if (key === 'shortcuts.overrides' || key === '*') for (const w of windows) w.tabs.refreshShortcuts();
       if (key === 'window.trayEnabled' || key === '*') updateTray();
       if (key === 'updates.auto' || key === '*') updater?.onSettingChanged();
+      if ((key === 'browser.protectedContent' || key === '*') && settings.get('browser.protectedContent')) void startDrm(() => ctx.broadcast('drm:changed', undefined));
       if (key === 'browser.spellcheck' || key === '*') webSession.setSpellCheckerEnabled(settings.get('browser.spellcheck'));
       if (key === 'games.steamEnabled' || key === 'games.epicEnabled' || key === 'games.gogEnabled' || key === 'games.xboxEnabled') void discoverGames(ctx).then(() => ctx.broadcast('library:changed', { kinds: ['game'] }));
     },
   });
+  if (settings.get('browser.protectedContent')) void startDrm(() => ctx.broadcast('drm:changed', undefined));
   updater = setupUpdater(ctx, router);
   const missing = router.missing();
   if (missing.length) console.warn('[ipc] channels without handlers:', missing.join(', '));

@@ -241,4 +241,12 @@ CREATE TABLE play_sessions (
 CREATE INDEX play_sessions_item ON play_sessions(item_id, started_at DESC);
 `,
   },
+  {
+    version: 4,
+    name: 'workspace auto-open pins',
+    sql: `
+-- Pins a workspace opens by itself when you switch to it.
+ALTER TABLE pins ADD COLUMN autostart INTEGER NOT NULL DEFAULT 0;
+`,
+  },
 ];

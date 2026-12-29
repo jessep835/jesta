@@ -72,6 +72,7 @@ export interface Settings {
   'privacy.clearOnExit': boolean;
   'privacy.saveHistory': boolean;
   'privacy.blockAds': boolean;
+  'browser.protectedContent': boolean;
   'passwords.offerSave': boolean;
   'passwords.autofill': boolean;
   'privacy.adblockAllowlist': string[];
@@ -177,6 +178,8 @@ export interface Pin {
   title: string;
   icon: string | null;
   position: number;
+  /** Opened automatically when switching to the workspace (apps, games, files, folders, music). */
+  autostart: boolean;
 }
 
 // ── Bookmarks / history / downloads ───────────────────────────────────────

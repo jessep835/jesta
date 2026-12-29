@@ -32,6 +32,7 @@ export class PermissionManager {
   attach(session: Session, remember: boolean): void {
     session.setPermissionRequestHandler((wc, permission, callback, details) => {
       if (ALWAYS_ALLOW.has(permission)) return callback(true);
+      if (permission === 'mediaKeySystem') return callback(this.ctx.settings.get('browser.protectedContent'));
       if (!PROMPTABLE.has(permission)) return callback(false);
       let origin = '';
       try {
@@ -54,6 +55,7 @@ export class PermissionManager {
 
     session.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
       if (ALWAYS_ALLOW.has(permission)) return true;
+      if (permission === 'mediaKeySystem') return this.ctx.settings.get('browser.protectedContent');
       if (!remember) return false;
       const mediaType = 'mediaType' in details ? (details.mediaType as string | undefined) : undefined;
       if (permission === 'media' && mediaType) {

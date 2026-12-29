@@ -31,7 +31,7 @@ All of these were run against the real app (`npx electron .`, with a separate pr
 3. **Navigate using the address bar.** Pass. `example.com` became https, a full path loaded as-is, and a phrase went to the default search engine.
 4. **Command palette from anywhere.** Pass. Ctrl+K pressed inside a DuckDuckGo page opened the palette with the input focused. The system-wide shortcut is confirmed registered with the OS, but I didn't press it from another app.
 5. **Find and launch an installed app.** Pass. The palette found "Notepad" (Microsoft Store app), and Enter started a new Notepad process.
-6. **Steam discovery and launch.** Discovery passed against the real Steam install: Warframe and TABS, with real playtime, last played and artwork. For launch, Play sent `steam://rungameid/230410` to the shell and recorded the launch. I intercepted that call so a game wasn't actually started.
+6. **Steam discovery and launch.** Discovery passed against a real Steam install: every installed game was found, with real playtime, last played and artwork. For launch, Play sent `steam://rungameid/<appid>` to the shell and recorded the launch. I intercepted that call so a game wasn't actually started.
 7. **Find a file in an indexed folder.** Pass. The palette found `Zephyr launch plan.txt` inside an indexed fixture folder.
 8. **Open that file.** Pass. Enter opened it in Notepad, with its name in the title bar.
 9. **Play a local music track.** Pass. A WAV fixture with RIFF tags played, and its title, artist and album were read. Progress went 13% → 26% → 44% over about 3 seconds, and Media Session metadata was set.
@@ -95,7 +95,7 @@ To use a throwaway profile, set `JESTA_USER_DATA=<folder>`. The single-instance 
 ### Known limitations / outstanding work
 
 - **Extensions.** Only what Electron supports: unpacked Chrome extensions loaded from a folder (Settings → Advanced), reloaded at startup. There's no Web Store install and no toolbar popups. Electron supports only part of the `chrome.*` APIs, so many extensions won't work, and none was tested this session.
-- **Steam launch.** The `steam://` hand-off is verified, but this session never ran a game end to end, to avoid starting one on the dev machine.
+- **Steam launch.** The `steam://` hand-off is verified, but this session never ran a game end to end, to avoid starting a game on the test machine.
 - **Global shortcut.** Confirmed registered with the OS, but not pressed from another app.
 - **Code signing.** Not configured, so SmartScreen will warn on the installer.
 - **No crossfade.** It was removed from settings rather than left unimplemented.

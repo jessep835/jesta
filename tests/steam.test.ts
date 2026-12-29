@@ -10,14 +10,14 @@ describe('VDF parser', () => {
     const v = parseVdf(`// comment
 "AppState"
 {
-  "appid"   "230410"
-  "name"    "Warframe \\"Prime\\""
-  "InstallDir" "C:\\\\Games\\\\Warframe"
+  "appid"   "424242"
+  "name"    "Skyline Drift \\"Prime\\""
+  "InstallDir" "C:\\\\Games\\\\Skyline Drift"
   "UserConfig" { "language" "english" }
 }`);
-    expect(vstr(v, 'appstate', 'APPID')).toBe('230410');
-    expect(vstr(v, 'AppState', 'name')).toBe('Warframe "Prime"');
-    expect(vstr(v, 'AppState', 'installdir')).toBe('C:\\Games\\Warframe');
+    expect(vstr(v, 'appstate', 'APPID')).toBe('424242');
+    expect(vstr(v, 'AppState', 'name')).toBe('Skyline Drift "Prime"');
+    expect(vstr(v, 'AppState', 'installdir')).toBe('C:\\Games\\Skyline Drift');
     expect(vget(v, 'AppState', 'UserConfig')).toEqual({ language: 'english' });
     expect(vstr(v, 'missing')).toBeUndefined();
   });

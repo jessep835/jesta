@@ -26,13 +26,13 @@ describe('fuzzyMatch', () => {
   });
 
   it('matches acronyms of multi-word names', () => {
-    expect(fuzzyMatch('tabs', 'Totally Accurate Battle Simulator').score).toBeGreaterThan(0);
+    expect(fuzzyMatch('tabs', 'Turbo Arcade Battle Squad').score).toBeGreaterThan(0);
     expect(fuzzyMatch('ps', 'Adobe Photoshop').score).toBeGreaterThan(0);
   });
 
   it('tolerates a small typo but rejects unrelated text', () => {
     expect(fuzzyMatch('spotfy', 'Spotify').score).toBeGreaterThan(0);
-    expect(fuzzyMatch('warframe', 'Notepad').score).toBe(0);
+    expect(fuzzyMatch('skyline', 'Notepad').score).toBe(0);
   });
 
   it('reports highlight positions within the target', () => {

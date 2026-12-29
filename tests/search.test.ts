@@ -29,7 +29,7 @@ describe('SearchService', () => {
   it('searches across apps, games, files, bookmarks, history, music, workspaces, settings and commands', () => {
     const s = setup([{ id: 't1', url: 'https://github.com/x', title: 'Pull requests', workspaceId: 'w' }]);
     s.library.upsert({ uid: 'app:code', kind: 'app', source: 'startmenu', name: 'Visual Studio Code', path: 'C:/code.lnk' });
-    s.library.upsert({ uid: 'steam:230410', kind: 'game', source: 'steam', name: 'Warframe', path: 'D:/wf', meta: { appId: '230410' } });
+    s.library.upsert({ uid: 'steam:424242', kind: 'game', source: 'steam', name: 'Skyline Drift', path: 'D:/wf', meta: { appId: '424242' } });
     s.library.upsertFiles([{ uid: 'file:c:/d/budget.xlsx', kind: 'file', source: 'index', name: 'Budget 2026.xlsx', path: 'C:/d/Budget 2026.xlsx', ext: 'xlsx', category: 'spreadsheet' }]);
     s.bookmarks.add({ title: 'Rust Book', url: 'https://doc.rust-lang.org/book/' });
     s.history.addVisit('https://news.example.com/', 'Morning News', null);
@@ -39,7 +39,7 @@ describe('SearchService', () => {
 
     const first = (q: string) => s.search.query(q).results[0];
     expect(first('vscode')).toMatchObject({ category: 'app', title: 'Visual Studio Code', action: { type: 'launch-item' } });
-    expect(first('warf')).toMatchObject({ category: 'game', title: 'Warframe' });
+    expect(first('skyl')).toMatchObject({ category: 'game', title: 'Skyline Drift' });
     expect(s.search.query('budget').results.some((r) => r.category === 'file' && r.title === 'Budget 2026.xlsx')).toBe(true);
     expect(s.search.query('rust book').results.some((r) => r.category === 'bookmark')).toBe(true);
     expect(s.search.query('morning news').results.some((r) => r.category === 'history')).toBe(true);

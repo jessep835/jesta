@@ -60,6 +60,8 @@ export const DEFAULT_SETTINGS: Settings = {
   'privacy.clearOnExit': false,
   'privacy.saveHistory': true,
   'privacy.blockAds': true,
+  'search.rememberPages': true,
+  'search.smart': false,
   'browser.protectedContent': true,
   'passwords.offerSave': true,
   'passwords.autofill': true,

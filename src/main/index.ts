@@ -15,6 +15,8 @@ import { StreamingService } from './services/streaming';
 import { GameActivity } from './services/game-activity';
 import { isLocalHost } from '../shared/omnibox';
 import { AdBlocker } from './services/adblock';
+import { PageMemory } from './services/page-memory';
+import { Embedder } from './ml/embedder';
 import { startDrm } from './services/drm';
 import { PasswordStore } from './services/passwords';
 import { PasswordBridge } from './browser/password-bridge';
@@ -131,6 +133,8 @@ async function main(): Promise<void> {
     games: new GameActivity((states) => ctx.broadcast('games:activity', states)),
     https,
     adblock,
+    pageMemory: new PageMemory(db),
+    embedder: null as unknown as Embedder,
     search: null as unknown as SearchService,
     indexer: null as unknown as Indexer,
     paths, webSession, privateSession,
@@ -142,6 +146,9 @@ async function main(): Promise<void> {
   // Worker threads cannot execute from inside an asar archive; the packaged build unpacks the worker.
   const workerPath = join(ROOT, 'dist', 'main', 'indexer-worker.cjs').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
   ctx.indexer = new Indexer(workerPath, library, media, settings, paths.art);
+  const unpacked = (p: string) => p.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
+  ctx.embedder = new Embedder(join(userData, 'models', 'all-MiniLM-L6-v2'), unpacked(join(ROOT, 'dist', 'ml')), unpacked(join(ROOT, 'dist', 'main', 'embed-worker.cjs')), ctx.pageMemory, () => ctx.broadcast('smart:changed', undefined));
+  if (settings.get('search.smart')) void ctx.embedder.enable();
   ctx.indexer.on('progress', (p) => ctx.broadcast('library:progress', p));
   ctx.indexer.on('changed', (kinds: string[]) => {
     ctx.search.invalidate();
@@ -224,6 +231,10 @@ async function main(): Promise<void> {
       if (key === 'window.trayEnabled' || key === '*') updateTray();
       if (key === 'updates.auto' || key === '*') updater?.onSettingChanged();
       if ((key === 'browser.protectedContent' || key === '*') && settings.get('browser.protectedContent')) void startDrm(() => ctx.broadcast('drm:changed', undefined));
+      if (key === 'search.smart' || key === '*') {
+        if (settings.get('search.smart')) void ctx.embedder.enable();
+        else ctx.embedder.disable(false);
+      }
       if (key === 'browser.spellcheck' || key === '*') webSession.setSpellCheckerEnabled(settings.get('browser.spellcheck'));
       if (key === 'games.steamEnabled' || key === 'games.epicEnabled' || key === 'games.gogEnabled' || key === 'games.xboxEnabled') void discoverGames(ctx).then(() => ctx.broadcast('library:changed', { kinds: ['game'] }));
     },

@@ -7,7 +7,7 @@ import type { ResultCategory, SearchResult } from '@shared/types';
 import './results.css';
 
 export const CATEGORY_LABEL: Record<ResultCategory, string> = {
-  top: 'Top result', app: 'Applications', game: 'Games', file: 'Files', folder: 'Folders', web: 'Web', bookmark: 'Bookmarks', history: 'History',
+  top: 'Top result', action: 'Actions', page: 'Pages you’ve read', app: 'Applications', game: 'Games', file: 'Files', folder: 'Folders', web: 'Web', bookmark: 'Bookmarks', history: 'History',
   media: 'Music', workspace: 'Workspaces', command: 'Commands', setting: 'Settings', tab: 'Open tabs',
 };
 
@@ -27,15 +27,39 @@ export function useSearch(query: string, scope: Scope, limit = 40) {
     }
     const id = ++seq.current;
     setPending(true);
+    let base: SearchResult[] = [];
+    let pages: SearchResult[] = [];
+    // Pages you've read (by their words, or by meaning with smart search) arrive a moment later.
+    const merge = () => {
+      if (id !== seq.current) return;
+      const pageUrls = new Set(pages.map((p) => p.id.slice(5)));
+      const merged = [...base.filter((r) => !(r.id.startsWith('hist:') && pageUrls.has(r.id.slice(5)))), ...pages];
+      merged.sort((a, b) => b.score - a.score);
+      setResults(merged);
+    };
     const t = setTimeout(() => {
       invoke('search:query', { text: q, scope, limit })
         .then((r) => {
-          if (id === seq.current) setResults(r.results);
+          base = r.results;
+          merge();
         })
         .catch(() => undefined)
         .finally(() => id === seq.current && setPending(false));
     }, q.length < 2 ? 30 : 55);
-    return () => clearTimeout(t);
+    const tp = (scope === 'all' || scope === 'web') && q.length >= 3
+      ? setTimeout(() => {
+          invoke('search:pages', { text: q })
+            .then((r) => {
+              pages = r;
+              merge();
+            })
+            .catch(() => undefined);
+        }, 160)
+      : null;
+    return () => {
+      clearTimeout(t);
+      if (tp) clearTimeout(tp);
+    };
   }, [query, scope, limit]);
   return { results, pending };
 }

@@ -323,6 +323,24 @@ function EnginesGroup() {
 }
 
 // ── Search ────────────────────────────────────────────────────────────────
+function SmartSearchGroup() {
+  const { data: st, reload } = useLive(() => invoke('smart:status'), ['smart:changed', 'settings:changed', 'history:changed']);
+  const [smart] = useSetting('search.smart');
+  const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;
+  const status = !st ? '' : st.state === 'downloading' ? `Downloading the model… ${Math.round(st.progress * 100)}%` : st.state === 'error' ? `Couldn’t turn on: ${st.error}` : st.state === 'ready' ? `On. ${st.embedded.toLocaleString()} of ${st.pages.toLocaleString()} pages understood${st.embedded < st.pages ? ' (catching up in the background)' : ''}.` : '';
+  return (
+    <Group title="Pages you’ve read">
+      <BoolRow k="search.rememberPages" title="Remember what pages say" desc="Search finds pages by the words on them, not just their titles. Kept on this PC only and deleted with your history. Never for private windows or pages with a password box." />
+      <Row title="Smart search (on-device AI)" desc={<>Finds pages by meaning, so “that article about a collapsed star I read last week” finds the black-hole page. Runs a small language model (all-MiniLM-L6-v2, {mb(23_200_000)}) entirely on this PC: it’s downloaded once from Hugging Face, checked, and nothing you read is ever sent anywhere.{status && <><br />{status}</>}</>}>
+        <Switch checked={smart} label="Smart search" onChange={(v) => invoke('settings:set', { key: 'search.smart', value: v }).then(reload)} />
+      </Row>
+      <Row title="Forget remembered pages" desc={st ? `${st.pages.toLocaleString()} page${st.pages === 1 ? '' : 's'} remembered.` : ''}>
+        <Button icon="trash-2" variant="ghost" disabled={!st?.pages} onClick={() => invoke('smart:forget').then(reload)}>Forget</Button>
+      </Row>
+    </Group>
+  );
+}
+
 function SearchSection() {
   const [global, setGlobal] = useSetting('search.globalShortcut');
   const overrides = useApp((s) => s.settings['shortcuts.overrides']);
@@ -338,6 +356,7 @@ function SearchSection() {
           <ShortcutRecorder value={global} onChange={setGlobal} allowClear />
         </Row>
       </Group>
+      <SmartSearchGroup />
       <Group title="Sources">
         <BoolRow k="search.includeFiles" title="Include indexed files" desc="Files and folders from the folders you index in Library." />
         <BoolRow k="search.includeHistory" title="Include browsing history" />

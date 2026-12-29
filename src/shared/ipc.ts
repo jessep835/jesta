@@ -7,7 +7,7 @@ import { id, rowId, v, type Infer } from './validate';
 import type {
   AppInfo, Album, Artist, Bookmark, Collection, Download, ExtensionInfo, HistoryEntry, IndexProgress, IndexRoot,
   LibraryItem, LibraryPage, LibraryStats, Pin, PlaybackState, Playlist, SearchResponse, Settings, SitePermission,
-  Track, Workspace, WindowTabsState, FindResult, PermissionPrompt, ToastMessage, Surface, UpdateStatus, GameState,
+  Track, Workspace, WindowTabsState, FindResult, PermissionPrompt, ToastMessage, Surface, UpdateStatus, GameState, SearchResult,
 } from './types';
 
 const url = () => v.string({ max: 32768 });
@@ -127,6 +127,9 @@ export const requests = {
   'adblock:setAllowed': v.object({ site: v.string({ min: 1, max: 253 }), allowed: v.boolean() }),
   'adblock:status': v.void(),
   'drm:status': v.void(),
+  'search:pages': v.object({ text: text(512) }),
+  'smart:status': v.void(),
+  'smart:forget': v.void(),
   'adblock:refresh': v.void(),
   'tabs:allowHttp': v.object({ tabId: v.string({ max: 64 }) }),
 
@@ -259,6 +262,9 @@ export interface Responses {
   'tabs:siteInfo': SiteInfo | null;
   'adblock:setAllowed': void;
   'adblock:status': AdblockStatus;
+  'search:pages': SearchResult[];
+  'smart:status': { state: 'off' | 'downloading' | 'ready' | 'error'; progress: number; error: string | null; pages: number; embedded: number; modelBytes: number };
+  'smart:forget': void;
   'drm:status': { supported: boolean; state: 'off' | 'installing' | 'ready' | 'error'; version: string | null; error: string | null };
   'adblock:refresh': AdblockStatus;
   'groups:create': string;
@@ -390,6 +396,7 @@ export interface Events {
   'passwords:offer': PasswordOffer;
   'passwords:changed': void;
   'drm:changed': void;
+  'smart:changed': void;
   'shortcut': { action: string };
   'toast': ToastMessage;
   'surface': { surface: Surface };
@@ -404,7 +411,7 @@ export type EventName = keyof Events;
 
 export const eventNames: EventName[] = [
   'tabs:state', 'settings:changed', 'workspaces:changed', 'pins:changed', 'bookmarks:changed', 'history:changed',
-  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed', 'drm:changed',
+  'downloads:changed', 'library:changed', 'library:progress', 'media:changed', 'find:result', 'permission:prompt', 'passwords:offer', 'passwords:changed', 'drm:changed', 'smart:changed',
   'shortcut', 'toast', 'surface', 'media:control', 'window:fullscreen', 'window:maximized',
   'updates:status', 'music:savedChanged', 'games:activity',
 ];

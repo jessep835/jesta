@@ -18,8 +18,9 @@ import { originOf } from '../../shared/omnibox';
 import { fetchSuggestions, searchUrlFor } from '../services/web-search';
 import { siteOf } from '../services/adblock';
 import { drmStatus } from '../services/drm';
+import { looksDescriptive, parseTimeRange, stripFiller } from '../../shared/intents';
 import { detectSources, readSource } from '../services/browser-import';
-import { categoryForExt } from '../../shared/defaults';
+import { categoryForExt, relativeTime } from '../../shared/defaults';
 import { v } from '../../shared/validate';
 import type { ResultAction, SettingKey, Settings } from '../../shared/types';
 
@@ -45,6 +46,9 @@ const actionSchema = v.union(
   v.object({ type: v.literal('activate-tab'), tabId: v.string({ max: 64 }) }),
   v.object({ type: v.literal('command'), commandId: v.string({ max: 64 }) }),
   v.object({ type: v.literal('open-setting'), section: v.string({ max: 64 }) }),
+  v.object({ type: v.literal('copy'), text: v.string({ max: 200 }) }),
+  v.object({ type: v.literal('play-radio'), tag: v.string({ max: 60 }), label: v.string({ max: 60 }) }),
+  v.object({ type: v.literal('play-search'), query: v.string({ max: 120 }) }),
 );
 
 export function registerHandlers(d: HandlerDeps): void {
@@ -153,6 +157,54 @@ export function registerHandlers(d: HandlerDeps): void {
   };
   router.handle('adblock:status', () => adblockStatus());
   router.handle('drm:status', () => drmStatus());
+  router.handle('smart:status', () => ctx.embedder.status());
+  router.handle('smart:forget', () => {
+    ctx.pageMemory.clear();
+    ctx.broadcast('smart:changed', undefined);
+  });
+  // Pages you've read: word matches (always) blended with meaning matches (smart search on).
+  router.handle('search:pages', async (r) => {
+    if (!ctx.settings.get('search.rememberPages') || !ctx.settings.get('search.includeHistory')) return [];
+    const { range, rest } = parseTimeRange(r.text);
+    const q = stripFiller(rest) || rest;
+    if (q.length < 3 && !range) return [];
+    const words = ctx.pageMemory.keyword(q, range, 25);
+    let meaning: typeof words = [];
+    if (ctx.embedder.ready && q.length >= 3) {
+      try {
+        const [vec] = await ctx.embedder.embed([q]);
+        meaning = ctx.pageMemory.nearest(vec, range, 25).filter((h) => h.score >= 0.32);
+      } catch {
+        /* smart search unavailable right now: word matches only */
+      }
+    }
+    const maxW = Math.max(1e-6, ...words.map((h) => h.score));
+    const merged = new Map<string, { hit: (typeof words)[number]; score: number; why: 'words' | 'meaning' | 'both' }>();
+    for (const h of words) merged.set(h.url, { hit: h, score: 0.45 * (h.score / maxW), why: 'words' });
+    for (const h of meaning) {
+      const m = merged.get(h.url);
+      const s = Math.max(0, (h.score - 0.25) / 0.45);
+      if (m) {
+        m.score += 0.75 * s;
+        m.why = 'both';
+      } else merged.set(h.url, { hit: h, score: 0.75 * s, why: 'meaning' });
+    }
+    const ranked = [...merged.values()].sort((a, b) => b.score - a.score);
+    // Keep only results reasonably close to the best one, so weak matches don't tag along.
+    const top = ranked.filter((x) => x.score >= Math.max(0.12, ranked[0]?.score * 0.6)).slice(0, 8);
+    const when = range ? ` · ${range.label}` : '';
+    return top.map(({ hit, score, why }) => ({
+      id: `page:${hit.url}`,
+      category: 'page' as const,
+      title: hit.title,
+      subtitle: `${hit.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)} · read ${relativeTime(hit.visitedAt)}${when}${why === 'meaning' ? ' · similar meaning' : ''}`,
+      icon: { kind: 'favicon' as const, src: null, url: hit.url },
+      score: 200 + Math.round(score * 2000) + (looksDescriptive(r.text) ? 1500 : 0),
+      action: { type: 'navigate' as const, url: hit.url },
+      alt: [{ id: 'open-new-tab' as const, label: 'Open in new tab' }],
+      badge: 'Visit',
+    }));
+  });
   router.handle('adblock:refresh', async () => {
     if (!(await ctx.adblock.refresh())) throw new Error('Couldn’t download the filter lists. Check your internet connection.');
     return adblockStatus();
@@ -346,10 +398,12 @@ export function registerHandlers(d: HandlerDeps): void {
   router.handle('history:query', (r) => ctx.history.query(r.text, r.before, r.limit));
   router.handle('history:remove', (r) => {
     ctx.history.remove(r.ids);
+    ctx.pageMemory.pruneToHistory();
     ctx.broadcast('history:changed', undefined);
   });
   router.handle('history:clear', (r) => {
     ctx.history.clear(r.sinceMs);
+    ctx.pageMemory.clear(r.sinceMs);
     ctx.broadcast('history:changed', undefined);
   });
 
@@ -415,7 +469,7 @@ export function registerHandlers(d: HandlerDeps): void {
         activateWorkspace(sender, action.workspaceId);
         break;
       default:
-        // play-track, play-album, command and open-setting are executed by the renderer.
+        // play-track, play-album, command, open-setting, copy and play-* are executed by the renderer.
         break;
     }
   });

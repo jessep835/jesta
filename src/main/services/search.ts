@@ -2,6 +2,7 @@
 // shared fuzzy matcher, blends in usage (frecency) and learned selections, and returns
 // a ranked, categorised list. Everything runs locally; nothing leaves the machine.
 
+import { evalMath, formatNumber, parseIntent } from '../../shared/intents';
 import type { Database } from '../db/database';
 import type { LibraryStore } from './library';
 import type { MediaStore } from './media';
@@ -11,6 +12,7 @@ import type { WorkspaceStore } from './workspaces';
 import type { SettingsStore } from './settings';
 import { bestFieldMatch, frecency, fuzzyMatch, rank } from '../../shared/fuzzy';
 import { BUILTIN_ENGINES, classifyInput, displayUrl } from '../../shared/omnibox';
+import { relativeTime } from '../../shared/defaults';
 import type { LibraryItem, SearchResponse, SearchResult, SearchEngine, TabState, FileCategory } from '../../shared/types';
 
 export interface CommandDef { id: string; title: string; keywords: string; icon: string; shortcut?: string }
@@ -37,7 +39,7 @@ export const COMMANDS: CommandDef[] = [
   { id: 'workspace.new', title: 'Create workspace', keywords: 'new space environment', icon: 'square-plus' },
   { id: 'theme.toggle', title: 'Toggle light / dark theme', keywords: 'appearance mode night', icon: 'sun-moon' },
   { id: 'sidebar.toggle', title: 'Toggle sidebar width', keywords: 'compact expand', icon: 'panel-left' },
-  { id: 'media.toggle', title: 'Play / pause music', keywords: 'media resume stop', icon: 'play' },
+  { id: 'media.toggle', title: 'Play / pause music', keywords: 'media resume stop pause', icon: 'play' },
   { id: 'media.next', title: 'Next track', keywords: 'skip music', icon: 'skip-forward' },
   { id: 'media.prev', title: 'Previous track', keywords: 'back music', icon: 'skip-back' },
   { id: 'library.rescan', title: 'Rescan library folders', keywords: 'index refresh files', icon: 'refresh-cw' },
@@ -144,6 +146,38 @@ export class SearchService {
     return this.d.db.all<{ query: string }>('SELECT query FROM search_history ORDER BY last_used DESC LIMIT ?', limit).map((r) => r.query);
   }
 
+  /** Plain-English requests, answered first. Everything here is local and deterministic. */
+  private actions(q: string, out: SearchResult[]): void {
+    const n = evalMath(q);
+    if (n !== null) {
+      const shown = formatNumber(n);
+      out.push({ id: 'calc', category: 'action', title: `= ${shown}`, subtitle: `${q.trim()} · Enter copies the answer`, icon: { kind: 'lucide', name: 'calculator' }, action: { type: 'copy', text: shown.replace(/,/g, '') }, score: 9000, badge: 'Copy' });
+      return;
+    }
+    const intent = parseIntent(q);
+    if (!intent) return;
+    const games = this.launchables().filter((it) => it.kind === 'game');
+    if (intent.kind === 'resume-game') {
+      const last = games.filter((g) => g.lastUsed).sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0))[0];
+      if (last) out.push({ id: `resume:${last.id}`, category: 'action', title: `Resume ${last.name}`, subtitle: `Last played ${relativeTime(last.lastUsed!)}`, icon: itemIcon(last), action: { type: 'launch-item', itemId: last.id }, score: 9000, badge: 'Play' });
+    } else if (intent.kind === 'mood') {
+      out.push({ id: `mood:${intent.tag}`, category: 'action', title: `Play ${intent.label} radio`, subtitle: 'Live stations from Radio Browser', icon: { kind: 'lucide', name: 'radio' }, action: { type: 'play-radio', tag: intent.tag, label: intent.label }, score: 9000, badge: 'Play' });
+    } else if (intent.kind === 'media') {
+      const c = COMMANDS.find((x) => x.id === intent.command)!;
+      out.push({ id: `cmd:${c.id}`, category: 'action', title: c.title, subtitle: 'Music', icon: { kind: 'lucide', name: c.icon }, action: { type: 'command', commandId: c.id }, score: 9000, badge: 'Run' });
+    } else if (intent.kind === 'play') {
+      let best: { it: (typeof games)[number]; m: number } | null = null;
+      for (const it of games) {
+        const m = fuzzyMatch(intent.what, it.name).score;
+        if (m > (best?.m ?? 0)) best = { it, m };
+      }
+      if (best && best.m >= 600) out.push({ id: `item:${best.it.id}`, category: 'action', title: `Play ${best.it.name}`, subtitle: best.it.source === 'steam' ? 'Steam game' : 'Game', icon: itemIcon(best.it), action: { type: 'launch-item', itemId: best.it.id }, score: 9200, badge: 'Play' });
+      const track = this.d.media.tracks({ text: intent.what }).find((t) => bestFieldMatch(intent.what, [[t.title, 1], [t.artist, 0.8], [t.album, 0.7]]) >= 500);
+      if (track) out.push({ id: `track:${track.id}`, category: 'action', title: `Play ${track.title}`, subtitle: `${track.artist} · from your music`, icon: track.artKey ? { kind: 'image', src: `jesta-media://art/${track.artKey}` } : { kind: 'lucide', name: 'music' }, action: { type: 'play-track', trackId: track.id }, score: 8800, badge: 'Play' });
+      out.push({ id: `play:${intent.what}`, category: 'action', title: `Play “${intent.what}”`, subtitle: 'Finds it on Audius (free music) and plays the best match', icon: { kind: 'lucide', name: 'circle-play' }, action: { type: 'play-search', query: intent.what }, score: 8000, badge: 'Play' });
+    }
+  }
+
   query(text: string, scope: 'all' | 'apps' | 'games' | 'files' | 'web' | 'media' = 'all', limit = 40): SearchResponse {
     const t0 = performance.now();
     const q = text.trim();
@@ -155,6 +189,9 @@ export class SearchService {
       const score = rank({ match, weight, frecency: f, boost: boost + (boosts.get(r.id) ?? 0) });
       if (score > 0) out.push({ ...r, score });
     };
+
+    // Things to do: sums, "resume", "play something chill", "pause", "play <name>"
+    if (scope === 'all') this.actions(q, out);
 
     // Applications, games, user shortcuts
     if (want('apps') || want('games')) {

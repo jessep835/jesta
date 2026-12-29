@@ -3,6 +3,8 @@
 import type { StreamingService } from './services/streaming';
 import type { GameActivity } from './services/game-activity';
 import type { AdBlocker } from './services/adblock';
+import type { PageMemory } from './services/page-memory';
+import type { Embedder } from './ml/embedder';
 import type { PasswordStore } from './services/passwords';
 import type { Session } from 'electron';
 import type { Database } from './db/database';
@@ -30,6 +32,8 @@ export interface AppContext {
   streaming: StreamingService;
   games: GameActivity;
   adblock: AdBlocker;
+  pageMemory: PageMemory;
+  embedder: Embedder;
   /** HTTPS-only mode: hosts upgraded this session, and hosts the user chose to load over HTTP. */
   https: { upgraded: Set<string>; allowed: Set<string> };
   search: SearchService;

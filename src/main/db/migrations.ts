@@ -247,6 +247,35 @@ CREATE INDEX play_sessions_item ON play_sessions(item_id, started_at DESC);
     sql: `
 -- Pins a workspace opens by itself when you switch to it.
 ALTER TABLE pins ADD COLUMN autostart INTEGER NOT NULL DEFAULT 0;
+
+`,
+  },
+  {
+    version: 5,
+    name: 'remembered pages and smart search',
+    sql: `
+-- What visited pages say, for searching them later (local only).
+CREATE TABLE pages (
+  url TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  visited_at INTEGER NOT NULL,
+  embedded INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX pages_time ON pages(visited_at DESC);
+CREATE VIRTUAL TABLE pages_fts USING fts5(title, body, content='pages', content_rowid='rowid', tokenize='porter unicode61');
+CREATE TRIGGER pages_ai AFTER INSERT ON pages BEGIN
+  INSERT INTO pages_fts(rowid, title, body) VALUES (new.rowid, new.title, new.body);
+END;
+CREATE TRIGGER pages_ad AFTER DELETE ON pages BEGIN
+  INSERT INTO pages_fts(pages_fts, rowid, title, body) VALUES ('delete', old.rowid, old.title, old.body);
+END;
+CREATE TRIGGER pages_au AFTER UPDATE ON pages BEGIN
+  INSERT INTO pages_fts(pages_fts, rowid, title, body) VALUES ('delete', old.rowid, old.title, old.body);
+  INSERT INTO pages_fts(rowid, title, body) VALUES (new.rowid, new.title, new.body);
+END;
+-- Smart search: one 384-dimension vector per passage of a page.
+CREATE TABLE page_vectors (url TEXT NOT NULL, chunk INTEGER NOT NULL, vec BLOB NOT NULL, PRIMARY KEY (url, chunk));
 `,
   },
 ];

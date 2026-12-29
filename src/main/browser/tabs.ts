@@ -679,6 +679,7 @@ export class TabManager {
       if (!isMine()) return;
       t.loading = false;
       this.emitState();
+      this.rememberPage(wc);
     });
     wc.on('did-navigate', (_e, url) => this.onNavigated(t, wc, url, true));
     // JESTA Search: restyle results pages to JESTA's look (restyling only; nothing is hidden).
@@ -834,6 +835,31 @@ export class TabManager {
   private saveUrl(wc: WebContents, url: string): void {
     if (!/^(https?|file|data|blob):/i.test(url)) return;
     wc.downloadURL(url);
+  }
+
+  /**
+   * Keep the readable text of a page for search (local only). Runs in an isolated world so the
+   * page's own scripts can't interfere; skipped for private windows, when history is off, and
+   * on any page with a password field.
+   */
+  private rememberPage(wc: WebContents): void {
+    if (this.isPrivate || !this.ctx.settings.get('privacy.saveHistory') || !this.ctx.settings.get('search.rememberPages')) return;
+    const url = wc.getURL();
+    if (!/^https?:/.test(url) || parseResultsUrl(url)) return;
+    setTimeout(() => {
+      if (wc.isDestroyed() || wc.getURL() !== url) return;
+      wc.executeJavaScriptInIsolatedWorld(1001, [{
+        code: `(() => {
+          if (document.querySelector('input[type="password"]')) return null;
+          const root = document.querySelector('article') || document.querySelector('main') || document.body;
+          return { title: document.title, text: root ? root.innerText.slice(0, 40000) : '' };
+        })()`,
+      }]).then((r: { title: string; text: string } | null) => {
+        if (!r || wc.isDestroyed()) return;
+        this.ctx.pageMemory.record(url, r.title || url, r.text);
+        void this.ctx.embedder.drain();
+      }).catch(() => undefined);
+    }, 1500);
   }
 
   /** The blocker counted another blocked request in one of this window's tabs. */

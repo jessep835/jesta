@@ -72,6 +72,8 @@ export interface Settings {
   'privacy.clearOnExit': boolean;
   'privacy.saveHistory': boolean;
   'privacy.blockAds': boolean;
+  'search.rememberPages': boolean;
+  'search.smart': boolean;
   'browser.protectedContent': boolean;
   'passwords.offerSave': boolean;
   'passwords.autofill': boolean;
@@ -350,7 +352,7 @@ export interface PlaybackState {
 }
 
 // ── Search ────────────────────────────────────────────────────────────────
-export type ResultCategory = 'top' | 'app' | 'game' | 'file' | 'folder' | 'web' | 'bookmark' | 'history' | 'media' | 'workspace' | 'command' | 'setting' | 'tab';
+export type ResultCategory = 'top' | 'action' | 'app' | 'game' | 'file' | 'folder' | 'web' | 'bookmark' | 'history' | 'page' | 'media' | 'workspace' | 'command' | 'setting' | 'tab';
 
 export type ResultAction =
   | { type: 'navigate'; url: string }
@@ -361,7 +363,10 @@ export type ResultAction =
   | { type: 'activate-workspace'; workspaceId: string }
   | { type: 'activate-tab'; tabId: string }
   | { type: 'command'; commandId: string }
-  | { type: 'open-setting'; section: string };
+  | { type: 'open-setting'; section: string }
+  | { type: 'copy'; text: string }
+  | { type: 'play-radio'; tag: string; label: string }
+  | { type: 'play-search'; query: string };
 
 export interface SearchResult {
   id: string;

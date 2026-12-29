@@ -34,6 +34,24 @@ export async function executeResult(r: SearchResult, query: string, modifier: Mo
         app.setSurface('media');
         break;
       }
+      case 'copy':
+        await navigator.clipboard.writeText(a.text);
+        app.toast({ kind: 'success', title: `Copied ${a.text}` });
+        break;
+      case 'play-radio': {
+        const stations = await invoke('radio:search', { tag: a.tag });
+        if (!stations.length) throw new Error(`No ${a.label} stations are online right now.`);
+        await usePlayer.getState().playTracks(stations.slice(0, 30), 0);
+        app.toast({ kind: 'info', title: `Playing ${stations[0].title}`, body: `${a.label} radio · next and previous switch stations` });
+        break;
+      }
+      case 'play-search': {
+        const tracks = await invoke('music:search', { query: a.query });
+        if (!tracks.length) throw new Error(`Nothing called “${a.query}” turned up on Audius.`);
+        await usePlayer.getState().playTracks(tracks.slice(0, 20), 0);
+        app.toast({ kind: 'info', title: `Playing ${tracks[0].title}`, body: `${tracks[0].artist} · from Audius` });
+        break;
+      }
       default:
         break;
     }

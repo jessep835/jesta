@@ -80,7 +80,8 @@
       "runAfterFinish": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "JESTA-Setup-${version}.${ext}"
     },
     "asarUnpack": [
       "dist/main/indexer-worker.cjs"

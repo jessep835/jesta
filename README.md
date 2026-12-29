@@ -20,8 +20,3 @@ Windows may warn that the installer is from an unknown publisher, because it isn
 ```
 npm install
 npm run dev        # run from source
-npm test           # unit tests
-npm run package    # build release/win-unpacked/JESTA.exe
-```
-
-To publish a new version, double-click `Release-JESTA.cmd`, or use **Actions → Release JESTA → Run workflow** on GitHub. See [DEVLOG.md](DEVLOG.md) for the architecture and status.
